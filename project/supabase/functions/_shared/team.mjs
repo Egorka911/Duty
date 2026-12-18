@@ -1,3 +1,80 @@
+import { countDay, restriction } from "./limits.mjs";
+import { classes, shifts, intervals, overnight } from "./day.mjs";
+export function commands(role, me, people, swap) {
+  if (role === "owner") return true;
+  if (!me || [swap.from, swap.peer].includes(String(me.id))) return false;
+  return (
+    role === "deputy" ||
+    (role === "leader" &&
+      me.squad != null &&
+      [swap.from, swap.peer].every((id) =>
+        people.some(
+          (p) => String(p.id) === id && String(p.squad) === String(me.squad),
+        ),
+      ))
+  );
+}
+function approveSwap(schedules, hub, swap, today, find) {
+  const { date, to, slot, other, from, peer } = swap;
+  const a = schedules[date]?.slots?.find((s) => s.id === slot);
+  const b = schedules[to]?.slots?.find((s) => s.id === other);
+  check(
+    date >= today &&
+      to >= today &&
+      a &&
+      b &&
+      !a.isPenalty &&
+      !b.isPenalty &&
+      String(a.memberId) === from &&
+      String(b.memberId) === peer,
+  );
+  [a.memberId, b.memberId] = [b.memberId, a.memberId];
+  const rules = hub.rules || {};
+  for (const [d, job] of [
+    [date, a],
+    [to, b],
+  ]) {
+    const person = find(job.memberId);
+    const offset = (n) =>
+      new Date(Date.parse(d) + n * 86400000).toISOString().slice(0, 10);
+    check(
+      person?.status === "ACTIVE" &&
+        !person.absences?.some((x) => d >= x.from && d <= x.to) &&
+        !schedules[offset(-1)]?.batteryDutyIds?.includes(person.id) &&
+        !restriction(schedules, d, person, job.title, rules),
+    );
+    const list = shifts(schedules[d], String(person.id), rules);
+    check(list.length === 1);
+    for (const n of overnight(list[0]) ? [0, 1] : [0]) {
+      const date = offset(n),
+        current = schedules[date];
+      const spans = intervals(
+        current,
+        schedules[offset(n - 1)],
+        String(person.id),
+        rules,
+      );
+      const span = spans.find((x) => x.id === job.id && !!x.continued === !!n);
+      if (!span?.start) continue;
+      check(!person.absences?.some((x) => date >= x.from && date <= x.to));
+      check(
+        ![...classes(current), ...spans.filter((x) => x !== span)].some(
+          (l) => l.start < span.end && span.start < l.end,
+        ),
+      );
+    }
+    const monday = -((new Date(d).getUTCDay() + 6) % 7);
+    if (rules.weekly)
+      check(
+        Array.from({ length: 7 }, (_, i) =>
+          countDay(schedules[offset(monday + i)], person.id),
+        ).reduce((x, y) => x + y, 0) <= rules.weekly,
+      );
+    Object.assign(job, { locked: true, isManual: true, reason: "Обмен" });
+    if (hub.acks) delete hub.acks[d + "/" + job.id];
+  }
+  swap.status = "approved";
+}
 export const stages = {
   assigned: "Назначено",
   active: "В работе",
@@ -70,7 +147,20 @@ export function respond(state, actor, input, today) {
     key = crypto.randomUUID();
   const day = schedules[date];
   let summary = "";
-  if (kind === "post") {
+  if (kind === "portrait") {
+    check(me);
+    const portraits = (hub.portraits ??= {});
+    if (input.photo === null) delete portraits[who];
+    else {
+      check(
+        typeof input.photo === "string" &&
+          input.photo.length <= 48000 &&
+          /^data:image\/jpeg;base64,\/9j\/[a-zA-Z0-9+/]+=*$/.test(input.photo),
+      );
+      portraits[who] = input.photo;
+    }
+    summary = "Фотография профиля обновлена";
+  } else if (kind === "post") {
     check(["owner", "deputy", "leader"].includes(role));
     const options = (input.options || []).map((x) => clean(x, 90));
     check(
@@ -181,6 +271,11 @@ export function respond(state, actor, input, today) {
       status: "pending",
     });
     summary = "Запрошен обмен";
+  } else if (kind === "approveSwap") {
+    const swap = hub.swaps?.find((x) => x.id === id);
+    check(swap?.status === "agreed" && commands(role, me, state.members, swap));
+    approveSwap(schedules, hub, swap, today, find);
+    summary = "Обмен утверждён";
   } else if (kind === "swapReply") {
     const swap = hub.swaps?.find((x) => x.id === id);
     check(
@@ -188,7 +283,7 @@ export function respond(state, actor, input, today) {
         ((swap.status === "pending" && swap.peer === who) ||
           (!input.accept &&
             ["pending", "agreed"].includes(swap.status) &&
-            (role === "owner" || who === swap.from))),
+            (commands(role, me, state.members, swap) || who === swap.from))),
     );
     swap.status = input.accept ? "agreed" : "rejected";
     summary = input.accept ? "Обмен согласован" : "Обмен отклонён";
@@ -229,8 +324,18 @@ export function participantView(state, account) {
     backups: [],
     hub: {
       rules,
+      portraits:
+        id && state.hub?.portraits?.[id]
+          ? { [id]: state.hub.portraits[id] }
+          : {},
       posts: posts.filter((p) => !p.hidden),
-      swaps: swaps.filter((s) => id && (id === s.from || id === s.peer)),
+      swaps: swaps.filter(
+        (s) =>
+          id &&
+          (id === s.from ||
+            id === s.peer ||
+            commands(account.duty_role, me, members, s)),
+      ),
       acks: Object.fromEntries(
         Object.entries(acks).filter(([, v]) => v.who === id),
       ),

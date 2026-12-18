@@ -1,3 +1,4 @@
+import { conflicts } from "./conflicts";
 import { changeEntry } from "./planData";
 import { useSync } from "./useSync";
 import React, { useState, useEffect, useRef, useMemo } from "react";
@@ -82,16 +83,36 @@ export function useDuty() {
 
   const [hub, setHub] = useState(() => {
     try {
-      return JSON.parse(localStorage.getItem("dutyHub") || "{}");
+      return (
+        JSON.parse(localStorage.getItem("dutyHub") || "null") ??
+        (DEMO
+          ? {
+              rules: {
+                hours: {
+                  "Дежурный по классу": { start: "12:00", end: "14:00" },
+                  "Уборка класса": { start: "14:00", end: "15:00" },
+                  Расположение: { start: "16:00", end: "18:00" },
+                },
+              },
+            }
+          : {})
+      );
     } catch {
       return {};
     }
   });
   const [tab, setTab] = useState("TODAY");
-  const [darkMode, setDarkMode] = useState(
-    () => localStorage.getItem("duty_theme_blue") === "1",
+  const [theme, setTheme] = useState(
+    () =>
+      localStorage.dutyPalette ||
+      (localStorage.duty_theme_blue === "1"
+        ? localStorage.dutyOled === "1"
+          ? "AMOLED"
+          : "Midnight"
+        : "Arctic"),
   );
-  const [oled, setOled] = useState(() => localStorage.dutyOled === "1");
+  const darkMode = theme === "Midnight" || theme === "AMOLED";
+  const oled = theme === "AMOLED";
   const [toast, setToast] = useState(null);
   const [cloudStatus, setCloudStatus] = useState("⏳ Синхронизация...");
   const [waiting, setWaiting] = useState(true);
@@ -206,11 +227,16 @@ export function useDuty() {
   const [newTplCount, setNewTplCount] = useState(1);
 
   useEffect(() => {
-    localStorage.setItem("duty_theme_blue", darkMode ? "1" : "0");
+    localStorage.dutyPalette = theme;
     /** @type {HTMLMetaElement} */ (
       document.querySelector("meta[name=theme-color]")
-    ).content = darkMode ? "#101521" : "#ffffff";
-  }, [darkMode]);
+    ).content = {
+      Arctic: "#e6f3ff",
+      Midnight: "#151933",
+      Tactical: "#e9e7d6",
+      AMOLED: "#000000",
+    }[theme];
+  }, [theme]);
   useEffect(
     () => void localStorage.setItem("bat_v12_members", JSON.stringify(members)),
     [members],
@@ -835,6 +861,15 @@ export function useDuty() {
       const day = updated[d] || {},
         old = schedules[d] || {},
         used = new Set();
+      alerts.push(
+        ...conflicts(
+          day,
+          d,
+          members,
+          hub.rules,
+          updated[addDaysISO(d, -1)],
+        ).map((msg) => d + " · " + msg),
+      );
       for (const row of rows) {
         row.a += countDay(old, row.m.id);
         row.b += countDay(day, row.m.id);
@@ -1871,8 +1906,11 @@ export function useDuty() {
   const actor = {
     role: DEMO ? "owner" : profile?.role || (isUserAdmin ? "owner" : "cadet"),
     // A local selection on the legacy server only filters the already visible schedule.
-    memberId: DEMO ? who || String(members[0]?.id || "")
-      : profile?.role ? profile.memberId : who,
+    memberId: DEMO
+      ? who || String(members[0]?.id || "")
+      : profile?.role
+        ? profile.memberId
+        : who,
   };
   function commit(label, patch, backup = false) {
     if (!isUserAdmin) return false;
@@ -1951,6 +1989,11 @@ export function useDuty() {
       null,
       {
         ...hub,
+        acks: Object.fromEntries(
+          Object.entries(hub.acks || {}).filter(
+            ([k]) => k !== swap.date + "/" + a.id && k !== swap.to + "/" + b.id,
+          ),
+        ),
         swaps: hub.swaps.map((x) =>
           x.id === swap.id ? { ...x, status: "approved" } : x,
         ),
@@ -2154,7 +2197,8 @@ export function useDuty() {
 
   return {
     oled,
-    setOled,
+    theme,
+    setTheme,
     hub,
     profile,
     teamEnabled: DEMO || Boolean(profile?.role),
@@ -2283,7 +2327,7 @@ export function useDuty() {
     setCopyModalDate,
     setCopyRange,
     setCustomSlotTitle,
-    setDarkMode,
+
     setDayFilterMode,
     setMaxShiftsPerWeek,
     setMembers,
@@ -2326,6 +2370,7 @@ export function useDuty() {
     testResults,
     toast,
     todayISO,
+    tomorrowISO,
     toggle,
     toggleBatteryDutyMember,
     totals,

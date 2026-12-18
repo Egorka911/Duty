@@ -1,7 +1,8 @@
-const cacheName = "duty-classic-3.0.1-preview";
+const cacheName = "duty-classic-4.0.0-preview";
 const shell = [
   "./index.html",
   "./manifest.webmanifest",
+  "./telegram.html",
   "./icon-192.png",
   "./icon-512.png",
 ].map((p) => new URL(p, self.registration.scope).href);

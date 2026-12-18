@@ -1,3 +1,4 @@
+import { clientConfig } from "../client.mjs";
 import {
   readFileSync,
   writeFileSync,
@@ -13,14 +14,7 @@ import { tmpdir } from "node:os";
 
 // Only the existing public client configuration belongs in the Android bundle.
 const read = (file) => readFileSync(file, "utf8");
-const { url, key, room, bot } = JSON.parse(read(process.env.DUTY_CONFIG));
-if (
-  !/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url) ||
-  !/^https:\/\/t\.me\/[A-Za-z0-9_]+bot$/i.test(bot) ||
-  !/^[\w-]{1,64}$/.test(room) ||
-  !/^sb_publishable_[\w-]{20,}$/.test(key)
-)
-  throw Error("Invalid Android client configuration");
+const { url, key, room, bot } = clientConfig(process.env.DUTY_CONFIG);
 const manifest = read("android/team/AndroidManifest.xml");
 const version = manifest.match(/android:versionName="(\d+\.\d+\.\d+)"/)[1];
 const dir = mkdtempSync(resolve(tmpdir(), "duty-team-"));
@@ -66,6 +60,21 @@ try {
     stdio: "inherit",
     env: { ...process.env, APK_NAME: "Duty-Team.apk" },
   });
+  // Public certificate of Duty Team 3.0.2. Never export the private key.
+  const certificate =
+    "ed312baf275a33efcca314aca62b83daf176420292e089fb74d9ab5e3517b944";
+  const report = execFileSync(
+    resolve(process.env.TOOLS, "apksigner"),
+    ["verify", "--print-certs", dir + "/out/Duty-Team.apk"],
+    { encoding: "utf8" },
+  );
+  const signers = [
+    ...report.matchAll(
+      /^Signer #\d+ certificate SHA-256 digest: ([a-f0-9]+)$/gim,
+    ),
+  ];
+  if (signers.length !== 1 || signers[0][1].toLowerCase() !== certificate)
+    throw Error("Team certificate does not match the installed 3.0.2 release");
   mkdirSync("android/out", { recursive: true });
   copyFileSync(
     dir + "/out/Duty-Team.apk",

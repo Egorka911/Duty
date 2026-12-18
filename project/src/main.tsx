@@ -1,5 +1,7 @@
+import { useWidget } from "./useWidget";
 import { Planner } from "./Planner";
 import {
+  Mark,
   Refraction,
   Atmosphere,
   Splash,
@@ -42,7 +44,13 @@ const tabs = [
 ] as const;
 function App() {
   const m = useDuty();
+  useWidget(m);
   useFlights(m.schedules);
+  const [hour, setHour] = React.useState(new Date().getHours());
+  useEffect(() => {
+    const timer = setInterval(() => setHour(new Date().getHours()), 30000);
+    return () => clearInterval(timer);
+  }, []);
   const touch = useRef([0, 0]);
   const direction = useDirection(tabs.findIndex(([id]) => id === m.tab));
   const monthDirection = useDirection(m.calendarMonthISO);
@@ -58,7 +66,19 @@ function App() {
   }, [m.tab]);
   return (
     <MotionConfig reducedMotion="user">
-      <div className={m.darkMode ? (m.oled ? "dark oled" : "dark") : "light"}>
+      <div
+        data-theme={m.theme}
+        data-sky={
+          hour < 6 || hour >= 22
+            ? "night"
+            : hour < 11
+              ? "dawn"
+              : hour < 17
+                ? "day"
+                : "dusk"
+        }
+        className={m.darkMode ? (m.oled ? "dark oled" : "dark") : "light"}
+      >
         <Refraction />
         <Atmosphere />
         <main className="shell" onPointerDownCapture={ink}>
@@ -66,7 +86,8 @@ function App() {
           <div className="cap">
             <header className="mast">
               <div>
-                <h1>Контроль взвода</h1>
+                <Mark />
+                <h1>Duty</h1>
                 <div className="state">
                   <i className={sync || DEMO ? "online" : ""} />
                   <span>
@@ -102,7 +123,9 @@ function App() {
                   title="Тема"
                   aria-label="Сменить тему"
                   onClick={(e) =>
-                    revealTheme(e, () => m.setDarkMode(!m.darkMode))
+                    revealTheme(e, () =>
+                      m.setTheme(m.darkMode ? "Arctic" : "Midnight"),
+                    )
                   }
                 >
                   <span key={String(m.darkMode)} className="theme-icon">
@@ -111,7 +134,9 @@ function App() {
                 </button>
               </div>
             </header>
-            {ready && m.tab !== "PLANNER" && <Balance model={m} />}
+            {ready && m.tab !== "TODAY" && m.tab !== "PLANNER" && (
+              <Balance model={m} />
+            )}
           </div>
           {m.isUserAdmin && m.lastUndo && (
             <button className="undo2" onClick={m.undoLastAction}>

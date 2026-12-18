@@ -1,0 +1,235 @@
+import React, { useEffect, useRef, useState } from "react";
+import { ScanLine, LibraryBig, TriangleAlert } from "lucide-react";
+import { parseRows, importRows, scanPhoto } from "./scan";
+import { lessons, FileLink } from "./Study";
+import { formatRuDate, addDaysISO } from "./dates";
+import { conflicts } from "./conflicts";
+
+export function Warnings({ m, date, personal = false }) {
+  const people = m.members.filter(
+    (p) => (!personal && m.isUserAdmin) || String(p.id) === m.actor.memberId,
+  );
+  const list = conflicts(
+    m.schedules[date],
+    date,
+    people,
+    m.hub.rules,
+    m.schedules[addDaysISO(date, -1)],
+  );
+  if (!list.length) return null;
+  return (
+    <details className="suite glass caution">
+      <summary>
+        <TriangleAlert />
+        Проверьте пересечения · {list.length}
+      </summary>
+      {list.map((msg, i) => (
+        <p key={i}>{msg}</p>
+      ))}
+    </details>
+  );
+}
+
+export function Library({ m }) {
+  const groups = new Map();
+  for (const date of Object.keys(m.schedules).sort().reverse())
+    for (const l of lessons(m.schedules[date])) {
+      if (l.cancelled || !(l.file || l.homework || l.notes)) continue;
+      if (!groups.has(l.title)) groups.set(l.title, []);
+      groups.get(l.title).push({ l, date });
+    }
+  return (
+    <details className="glass suite">
+      <summary>
+        <LibraryBig />
+        Учебные материалы · {groups.size}
+      </summary>
+      {!groups.size && (
+        <p>
+          В занятиях можно сохранить конспект, домашнее задание, фотографию или
+          PDF.
+        </p>
+      )}
+      {Array.from(groups, ([subject, list]) => (
+        <details key={subject}>
+          <summary>
+            {subject} · {list.length}
+          </summary>
+          {list.map(({ date, l }) => (
+            <article key={date + l.id}>
+              <button onClick={() => m.setPlanDate(date)}>
+                {formatRuDate(date)} · {l.start}
+              </button>
+              {l.notes && <p>{l.notes}</p>}
+              {l.homework && <p>ДЗ · {l.homework}</p>}
+              <FileLink file={l.file} />
+            </article>
+          ))}
+        </details>
+      ))}
+    </details>
+  );
+}
+export function Scan({ m }) {
+  const [text, setText] = useState(""),
+    [rows, edit] = useState([]),
+    [busy, wait] = useState(false),
+    [error, fail] = useState("");
+  const ref = useRef(null);
+  useEffect(() => () => ref.current?.abort(), []);
+  function draft(raw) {
+    const list = parseRows(raw, m.planDate);
+    edit(list);
+    fail(
+      list.length
+        ? ""
+        : "Не вижу строк со временем. Поправьте текст или выберите другое фото.",
+    );
+  }
+  async function scan(e) {
+    const f = e.target.files[0];
+    if (!f) return;
+    e.target.value = "";
+    const c = (ref.current = new AbortController());
+    wait(true);
+    fail("");
+    try {
+      const raw = await scanPhoto(f, c.signal);
+      if (!c.signal.aborted) {
+        setText(raw);
+        draft(raw);
+      }
+    } catch {
+      fail(
+        "Не удалось распознать фото. Попробуйте снимок крупнее или вставьте текст.",
+      );
+    } finally {
+      wait(false);
+    }
+  }
+  function save(e) {
+    e.preventDefault();
+    try {
+      const values = new FormData(e.currentTarget);
+      const ready = rows.map(({ item }, i) => {
+        const get = (k) => String(values.get(i + k)).trim();
+        return {
+          date: get("date"),
+          item: {
+            ...item,
+            title: get("title"),
+            teacher: get("teacher"),
+            place: get("place"),
+            start: get("start"),
+            end: get("end"),
+          },
+        };
+      });
+      const schedules = importRows(m.schedules, m.members, ready);
+      if (m.commit("Занятия добавлены · " + rows.length, { schedules }, true)) {
+        m.setPlanDate(ready[0].date);
+        edit([]);
+        setText("");
+        fail("");
+      }
+    } catch (e) {
+      fail(e.message);
+    }
+  }
+  return (
+    <details className="glass suite">
+      <summary>
+        <ScanLine />
+        Расписание по фото
+      </summary>
+      <p>
+        Снимите один день крупно, по одной паре в строке. Фото обрабатывается на
+        устройстве.
+      </p>
+      <label>
+        Фото расписания
+        <input type="file" accept="image/*" disabled={busy} onChange={scan} />
+      </label>
+      {busy ? (
+        <button onClick={() => ref.current.abort()}>Распознаю… Отменить</button>
+      ) : (
+        <>
+          <label>
+            Текст расписания
+            <textarea
+              value={text}
+              placeholder="08:30–10:00 География | Иванов И. И. | Ауд. 305"
+              onChange={(e) => {
+                setText(e.target.value);
+                edit([]);
+                fail("");
+              }}
+            />
+          </label>
+          <button disabled={!text.trim()} onClick={() => draft(text)}>
+            Разобрать строки
+          </button>
+          {rows.length > 0 && (
+            <form onSubmit={save}>
+              <p>
+                Сверьте с оригиналом. Строк без интервала времени в списке нет.
+              </p>
+              {rows.map(({ date, item }, i) => (
+                <article key={item.id}>
+                  <div className="line">
+                    <b>Занятие {i + 1}</b>
+                    <button
+                      type="button"
+                      onClick={() => edit(rows.filter((r) => r.item !== item))}
+                    >
+                      Убрать
+                    </button>
+                  </div>
+                  <label>
+                    Дата
+                    <input
+                      type="date"
+                      name={i + "date"}
+                      defaultValue={date}
+                      required
+                    />
+                  </label>
+                  <div className="pair">
+                    {["start", "end"].map((k) => (
+                      <label key={k}>
+                        {k === "start" ? "С" : "До"}
+                        <input
+                          name={i + k}
+                          type="time"
+                          required
+                          defaultValue={item[k]}
+                        />
+                      </label>
+                    ))}
+                  </div>
+                  {Object.entries({
+                    title: "Предмет",
+                    teacher: "Преподаватель",
+                    place: "Аудитория",
+                  }).map(([k, label]) => (
+                    <label key={k}>
+                      {label}
+                      <input
+                        required
+                        maxLength={200}
+                        name={i + k}
+                        defaultValue={item[k]}
+                      />
+                    </label>
+                  ))}
+                </article>
+              ))}
+              <button>Подтвердить и добавить · {rows.length}</button>
+            </form>
+          )}
+        </>
+      )}
+      {error && <p role="alert">{error}</p>}
+    </details>
+  );
+}

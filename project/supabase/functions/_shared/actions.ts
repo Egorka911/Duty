@@ -40,6 +40,7 @@ export async function actions({
     return reply(changed.length ? 200 : 404);
   }
   if (action === "notify") {
+    if (input.enabled === true && !account.member_id) return reply(400);
     await db(acl + "?telegram_id=eq." + user.id, "PATCH", {
       notify: input.enabled === true,
     });

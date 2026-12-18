@@ -1,7 +1,7 @@
 import { participantView } from "../_shared/team.mjs";
 import { actions } from "../_shared/actions.ts";
 import { identity } from "./auth.mjs";
-const room = "demo_room";
+const room = encodeURIComponent(Deno.env.get("DUTY_ROOM") || "demo_room");
 const acl = "duty_access_v21";
 const api = Deno.env.get("SUPABASE_URL") + "/rest/v1/",
   key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -177,6 +177,9 @@ Deno.serve(async (req) => {
         "PATCH",
         {
           status: decision,
+          ...(decision === "denied"
+            ? { notify: false, member_id: null, duty_role: "cadet" }
+            : {}),
           decided_at: new Date().toISOString(),
         },
       );

@@ -1,3 +1,4 @@
+import { Library, Scan, Warnings } from "./Learning";
 import { TaskFlow, StudyWeek, LessonFields, FileLink, upload } from "./Study";
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -135,6 +136,7 @@ function Editor({
               place: val("place"),
               color: val("color"),
               homework: val("homework"),
+              notes: val("notes"),
               cancelled: !!val("cancel"),
               file: val("remove")
                 ? undefined
@@ -373,6 +375,7 @@ export function Planner({ model: m }: Props) {
           </b>
           {item.kind === "lesson" && (
             <>
+              {item.notes && <p>{item.notes}</p>}
               {item.homework && <p>ДЗ · {item.homework}</p>}
               <FileLink file={item.file} />
             </>
@@ -484,6 +487,8 @@ export function Planner({ model: m }: Props) {
       ) : (
         <>
           <StudyWeek model={m} />
+          <Library m={m} />
+          {canEdit && <Scan m={m} />}
           <div className="planDate">
             <button
               aria-label="Предыдущий день"
@@ -522,6 +527,7 @@ export function Planner({ model: m }: Props) {
               </button>
             )}
           </div>
+          <Warnings m={m} date={date} />
           {groups.map(({ name, kind, icon: Glyph, empty }) => {
             const items = list.filter((e) => e.kind === kind).sort(byTime);
             return (

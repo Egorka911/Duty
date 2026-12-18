@@ -1,3 +1,4 @@
+import { clientConfig } from "./client.mjs";
 import { resolve } from "node:path";
 import { unlinkSync } from "node:fs";
 import { build } from "esbuild";
@@ -8,11 +9,38 @@ import {
   copyFileSync,
 } from "node:fs";
 import { execFileSync } from "node:child_process";
+import { gunzipSync } from "node:zlib";
+// Inline the worker and Russian LSTM data so even the offline APK never sends a photo.
+const engine = read(
+  "node_modules/tesseract.js-core/tesseract-core-lstm.wasm.js",
+  "utf8",
+);
+const model = gunzipSync(
+  read("node_modules/@tesseract.js-data/rus/4.0.0_best_int/rus.traineddata.gz"),
+).toString("base64");
+const license = read("node_modules/tesseract.js-core/LICENSE", "utf8");
+const worker =
+  "/* Tesseract.js Core and Russian tessdata (Apache 2.0)\n" +
+  license +
+  "*/\n" +
+  engine +
+  "\nconst languageModel=" +
+  JSON.stringify(model) +
+  ";\n" +
+  read("public/ocr-worker.js", "utf8");
+const ocr =
+  '<script type="text/plain" id="engine">' +
+  worker.replaceAll("</script", "<\\/script") +
+  "</script>";
+const web = process.env.DUTY_WEB_CONFIG
+  ? clientConfig(process.env.DUTY_WEB_CONFIG)
+  : null;
 const team =
   process.argv[2] === "--team" ? JSON.parse(process.env.DUTY_CLIENT) : null;
 if (!team) {
   mkdirSync("dist", { recursive: true });
   mkdirSync("android/assets", { recursive: true });
+  write("dist/ocr-4.js", worker);
   for (const name of [
     "manifest.webmanifest",
     "sw.js",
@@ -41,7 +69,7 @@ for (const demo of team ? [false] : [false, true]) {
       ...Object.fromEntries(
         ["url", "key", "room", "bot", "version"].map((k) => [
           "DUTY_CLIENT." + k,
-          JSON.stringify(team?.[k] ?? null),
+          JSON.stringify((demo ? null : team || web)?.[k] ?? null),
         ]),
       ),
       DEMO: String(demo),
@@ -67,8 +95,10 @@ for (const demo of team ? [false] : [false, true]) {
       .replace(/<script src=.*?<\/script>/, "");
   const html =
     header +
+    (team || demo ? ocr : "") +
     "<style>" +
     read("theme.min.css", "utf8") +
+    read("src/glass.css", "utf8") +
     '</style></head><body><div id="root"></div><script>' +
     bundle.outputFiles[0].text.replaceAll("</script", "<\\/script") +
     "</script></body></html>";
@@ -83,18 +113,22 @@ for (const demo of team ? [false] : [false, true]) {
   } else write(demo ? "Duty-Demo.html" : "dist/index.html", html);
 }
 unlinkSync("theme.min.css");
+if (!team) copyFileSync("dist/index.html", "dist/telegram.html");
 function forAndroid(html, url) {
   return html
     .replace(
       /<link rel="manifest"[^]*?<title>/,
       '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; connect-src ' +
         url +
-        "; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; base-uri 'none'; form-action 'none'\"><title>",
+        "; script-src 'unsafe-inline' 'wasm-unsafe-eval'; worker-src blob:; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; base-uri 'none'; form-action 'none'\"><title>",
     )
     .replace(/<script src=.*?<\/script>/, "");
 }
 if (!team)
   write(
     "android/assets/index.html",
-    forAndroid(read("dist/index.html", "utf8"), "https://example.invalid"),
+    forAndroid(
+      read("dist/index.html", "utf8").replace("</head>", () => ocr + "</head>"),
+      web?.url || "https://example.invalid",
+    ),
   );

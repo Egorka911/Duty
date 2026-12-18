@@ -1,4 +1,12 @@
-<TextView xmlns:android="http://schemas.android.com/apk/res/android"
- android:id="@+id/day_text" android:layout_width="match_parent" android:layout_height="match_parent"
- android:padding="16dp" android:textSize="16sp" android:textColor="#FFFFFF" android:background="#103E5E"
- android:maxLines="6" android:ellipsize="end" android:text="Duty · Открыть расписание"/>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+ android:id="@+id/day_widget" android:layout_width="match_parent" android:layout_height="match_parent"
+ android:orientation="vertical" android:padding="16dp" android:background="@drawable/widget_background">
+ <TextView android:id="@+id/day_text" android:layout_width="match_parent" android:layout_height="wrap_content"
+  android:textSize="18sp" android:textStyle="bold" android:textColor="#FFFFFF" android:text="Duty · Мой день"/>
+ <TextView android:id="@+id/day_shift" android:layout_width="match_parent" android:layout_height="wrap_content"
+  android:layout_marginTop="6dp" android:textSize="15sp" android:textColor="#89F4DA" android:maxLines="2" android:ellipsize="end"/>
+ <TextView android:id="@+id/day_classes" android:layout_width="match_parent" android:layout_height="0dp"
+  android:layout_weight="1" android:textSize="15sp" android:textColor="#FFFFFF" android:ellipsize="end" android:maxLines="5"/>
+ <TextView android:id="@+id/day_tasks" android:layout_width="match_parent" android:layout_height="wrap_content"
+  android:textSize="14sp" android:textColor="#C9E2FF" android:maxLines="1"/>
+</LinearLayout>

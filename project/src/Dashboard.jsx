@@ -1,14 +1,26 @@
+import { Sky } from "./Sky";
+import { Cabinet } from "./Cabinet";
+import { Warnings } from "./Learning";
+import {
+  shifts,
+  classes,
+  overnight,
+} from "../supabase/functions/_shared/day.mjs";
 import React, { useEffect, useState, useRef } from "react";
 import {
-  CalendarClock,
+  GraduationCap,
+  ShieldCheck,
+  ChevronRight,
+  MapPin,
+  Clock3,
   ClipboardCheck,
   MessagesSquare,
   Settings2,
   ArrowRightLeft,
 } from "lucide-react";
-import { roles, acknowledged } from "../supabase/functions/_shared/team.mjs";
+import { commands, acknowledged } from "../supabase/functions/_shared/team.mjs";
 import { board } from "./planData";
-import { lessons, week } from "./Study";
+import { week } from "./Study";
 import { formatRuDate, addDaysISO } from "./dates";
 import { Offline } from "./Offline";
 import { access } from "./Access";
@@ -27,11 +39,16 @@ function posts(m) {
 function Feed({ m }) {
   const { memberId: id, role } = m.actor;
   const list = posts(m);
+  const urgent = list.find((x) => x.urgent && !x.reads.includes(id || "admin"));
   return (
     <details className="glass suite">
       <summary>
         <MessagesSquare />
-        Объявления · {list.filter((x) => !x.reads.includes(id)).length} новых
+        Объявления ·{" "}
+        {list.filter((x) => !x.reads.includes(id || "admin")).length} новых
+        {urgent && (
+          <strong className="urgentTitle">Срочно · {urgent.title}</strong>
+        )}
       </summary>
       {["owner", "deputy", "leader"].includes(role) && (
         <details>
@@ -133,6 +150,9 @@ function Feed({ m }) {
 }
 function Exchange({ m }) {
   const who = m.actor.memberId;
+  const manager = (s) => commands(m.actor.role, byId(m, who), m.members, s);
+  const shiftTitle = (d, key) =>
+    m.schedules[d]?.slots?.find((x) => x.id === key)?.title || "Смена удалена";
   const slots = Object.keys(m.schedules)
     .sort()
     .filter((d) => d >= m.todayISO && d <= addDaysISO(m.todayISO, 365))
@@ -187,14 +207,15 @@ function Exchange({ m }) {
         </form>
       )}
       {(m.hub.swaps || [])
-        .filter((s) => m.isUserAdmin || [s.from, s.peer].includes(who))
+        .filter((s) => manager(s) || [s.from, s.peer].includes(who))
         .map((s) => (
           <article key={s.id}>
-            {name(m, s.from)} · {s.date} ↔ {name(m, s.peer)} · {s.to}
+            {name(m, s.from)} · {s.date} · {shiftTitle(s.date, s.slot)} ↔{" "}
+            {name(m, s.peer)} · {s.to} · {shiftTitle(s.to, s.other)}
             <small>
               {
                 {
-                  agreed: "Ожидает администратора",
+                  agreed: "Ожидает командира",
                   pending: "Ожидает согласия",
                   approved: "Одобрено",
                   rejected: "Отклонено",
@@ -213,8 +234,18 @@ function Exchange({ m }) {
             {s.status === "agreed" && m.isUserAdmin && (
               <button onClick={() => m.approve(s)}>Проверить обмен</button>
             )}
+            {s.status === "agreed" && !m.isUserAdmin && manager(s) && (
+              <button
+                onClick={() => {
+                  if (confirm("Утвердить обмен " + s.date + " ↔ " + s.to + "?"))
+                    m.act({ kind: "approveSwap", id: s.id });
+                }}
+              >
+                Утвердить обмен
+              </button>
+            )}
             {["pending", "agreed"].includes(s.status) &&
-              (m.isUserAdmin ||
+              (manager(s) ||
                 who === s.from ||
                 (who === s.peer && s.status === "pending")) && (
                 <button onClick={() => m.act({ kind: "swapReply", id: s.id })}>
@@ -233,7 +264,7 @@ function Settings({ m, prefs, change }) {
     m.localStorage.dutyDashboard = JSON.stringify(next);
   };
   return (
-    <details className="suite compact">
+    <details className="suite compact prefs">
       <summary>
         <Settings2 />
         Настроить
@@ -271,19 +302,43 @@ function Settings({ m, prefs, change }) {
           {label}
         </label>
       ))}
+      <div className="palettes">
+        {["Arctic", "Midnight", "Tactical", "AMOLED"].map((t) => (
+          <button
+            key={t}
+            data-palette={t}
+            aria-pressed={t === m.theme}
+            onClick={() => m.setTheme(t)}
+          >
+            <i />
+            {t}
+          </button>
+        ))}
+      </div>
       <label>
         <input
           type="checkbox"
           checked={m.oled}
-          onChange={() => {
-            m.setOled(!m.oled);
-            m.localStorage.dutyOled = m.oled ? "0" : "1";
-            if (!m.oled) m.setDarkMode(true);
-          }}
+          onChange={() => m.setTheme(m.oled ? "Midnight" : "AMOLED")}
         />{" "}
         Чёрная тема OLED
       </label>
-      {!DEMO && m.teamEnabled && (
+      <label>
+        Первым на экране
+        <select
+          value={prefs.first || "study"}
+          onChange={(e) => {
+            const next = { ...prefs, first: e.target.value };
+            change(next);
+            m.localStorage.dutyDashboard = JSON.stringify(next);
+          }}
+        >
+          <option value="study">Занятия</option>
+          <option value="duty">Наряд</option>
+          <option value="tasks">Поручения</option>
+        </select>
+      </label>
+      {!DEMO && m.teamEnabled && m.actor.memberId && (
         <button
           onClick={async () => {
             try {
@@ -327,76 +382,77 @@ export function Dashboard({ model: m }) {
     today = m.todayISO,
     day = m.schedules[today],
     time = clock.toTimeString().slice(0, 5);
-  const study = lessons(day).filter((x) => !x.cancelled),
-    next = study.find((x) => x.end > time);
+  const study = classes(day);
+  const dates = Object.keys(m.schedules)
+    .filter((d) => d >= today)
+    .sort();
+  const upcoming = dates.flatMap((date) =>
+    classes(m.schedules[date])
+      .filter((x) => date > today || x.end > time)
+      .map((x) => ({ ...x, date })),
+  );
+  const next = upcoming[0];
   const left = next
     ? Math.ceil(
-        (+new Date(today + "T" + (time < next.start ? next.start : next.end)) -
+        (+new Date(
+          next.date +
+            "T" +
+            (next.date > today || time < next.start ? next.start : next.end),
+        ) -
           +clock) /
           60000,
       )
     : 0;
   const tasks = id ? board(m.schedules, id, "open") : [];
-  const duties = id
-    ? Object.keys(m.schedules)
-        .sort()
-        .filter((d) => d >= today && m.jobs(m.schedules[d], id).length)
-        .slice(0, 2)
-    : [];
-  const post = posts(m)[0];
+  const duties = [addDaysISO(today, -1), ...dates]
+    .flatMap((date) =>
+      shifts(m.schedules[date], id, m.hub.rules).map((s) => ({ ...s, date })),
+    )
+    .filter((s) =>
+      s.date < today
+        ? overnight(s) && s.end > time
+        : s.date > today ||
+          overnight(s) ||
+          !s.end ||
+          s.end > time ||
+          (m.teamEnabled && !acknowledged(m.hub.acks, today, s.id, id)),
+    )
+    .slice(0, 2);
+
+  const countdown = (mins) =>
+    mins >= 1440
+      ? Math.floor(mins / 1440) +
+        " дн. " +
+        Math.floor((mins % 1440) / 60) +
+        " ч"
+      : (mins >= 60 ? Math.floor(mins / 60) + " ч " : "") +
+        (mins % 60) +
+        " мин";
   useEffect(() => {
-    const t = setInterval(() => tick(new Date()), 15000);
+    const t = setInterval(() => tick(new Date()), 10000);
     return () => clearInterval(t);
   }, []);
-  useEffect(() => {
-    if (window.DutyNative?.widget && !m.waiting && !m.offline) {
-      const lines = Array.from({ length: 8 }, (_, i) => {
-        const d = addDaysISO(today, i),
-          s = m.schedules[d];
-        return (
-          d +
-          "|" +
-          [
-            ...m.jobs(s, id),
-            ...lessons(s)
-              .filter((x) => !x.cancelled)
-              .map((x) => x.start + " " + x.title),
-          ]
-            .join(" · ")
-            .replace(/[\r\n]/g, " ")
-            .slice(0, 250)
-        );
-      });
-      window.DutyNative.widget(lines.join("\n"));
-    }
-  }, [today, id, m.schedules, m.waiting, m.offline]);
   const timer = useRef(null);
   const cancel = () => clearTimeout(timer.current);
   useEffect(() => cancel, []);
   return (
     <>
       <section className="suite glass overview">
-        <div className="line">
-          <strong>
-            {clock.getHours() < 6
-              ? "Доброй ночи"
-              : clock.getHours() < 12
-                ? "Доброе утро"
-                : clock.getHours() < 18
-                  ? "Добрый день"
-                  : "Добрый вечер"}
-            {me ? ", " + me.fullName : ""}
-          </strong>
-          <span>{roles[m.actor.role]}</span>
+        <Sky />
+        <div className="dayTitle">
+          <div>
+            <h2>Мой день</h2>
+            <p>
+              {clock.toLocaleDateString("ru-RU", {
+                weekday: "long",
+                day: "numeric",
+                month: "long",
+              })}
+            </p>
+          </div>
+          <Settings m={m} prefs={prefs} change={change} />
         </div>
-        <small>
-          {formatRuDate(today)} ·{" "}
-          {me
-            ? me.squad + " отд."
-            : m.teamEnabled
-              ? "Для персонализации нужна привязка"
-              : "Выбери себя в «Мои дежурства»"}
-        </small>
+        <Cabinet key={id} m={m} me={me} />
         <div className="seven">
           {week(today).map((d, i) => (
             <button
@@ -411,7 +467,7 @@ export function Dashboard({ model: m }) {
                 className={
                   m.jobs(m.schedules[d], id).length
                     ? "busyDay"
-                    : lessons(m.schedules[d]).length
+                    : classes(m.schedules[d]).length
                       ? "studyDay"
                       : ""
                 }
@@ -419,113 +475,178 @@ export function Dashboard({ model: m }) {
             </button>
           ))}
         </div>
+      </section>
+      <div className="personal">
         {!prefs.study && (
-          <button className="quickRow" onClick={() => m.openPlanner(today)}>
-            <CalendarClock />
-            <span>
-              {next ? next.start + " · " + next.title : "План на сегодня"}
-              <small>
-                {next
-                  ? next.place +
-                    " · " +
-                    (time < next.start ? "До начала" : "До конца") +
-                    " " +
-                    Math.floor(left / 60) +
-                    " ч " +
-                    (left % 60) +
-                    " мин"
-                  : "Занятий впереди нет"}
-              </small>
-            </span>
-          </button>
-        )}
-        {!prefs.study && study.length > 0 && (
-          <details>
-            <summary>Все занятия · {study.length}</summary>
-            {study.map((l) => (
-              <p key={l.id}>
-                {l.start} – {l.end} · {l.title} · {l.place}
-              </p>
-            ))}
-          </details>
-        )}
-        {!prefs.duty &&
-          duties.map((duty) => (
-            <article key={duty}>
-              <b>
-                {formatRuDate(duty)} ·{" "}
-                {m.jobs(m.schedules[duty], id).join(", ")}
-              </b>
-              {m.teamEnabled &&
-                [
-                  ...m.schedules[duty].slots
-                    .filter((s) => String(s.memberId) === id)
-                    .map((s) => s.id),
-                  ...(m.schedules[duty].batteryDutyIds?.map(String).includes(id)
-                    ? ["battery"]
-                    : []),
-                ].map((slot) => (
-                  <button
-                    key={slot}
-                    disabled={acknowledged(m.hub.acks, duty, slot, id)}
-                    onClick={() => m.act({ kind: "ack", date: duty, id: slot })}
-                  >
-                    {acknowledged(m.hub.acks, duty, slot, id)
-                      ? "Ознакомлен"
-                      : "Подтвердить ознакомление"}
-                  </button>
-                ))}
-            </article>
-          ))}
-        {!prefs.tasks && tasks.length > 0 && (
-          <article>
-            <strong>Мои поручения · {tasks.length}</strong>
-            {tasks.slice(0, 3).map(({ date, item }) => (
+          <section
+            className="glass dayPanel academy"
+            style={{ order: prefs.first === "study" ? -1 : 0 }}
+          >
+            <header>
+              <span className="badge3">
+                <GraduationCap />
+              </span>
+              <h3>Занятия</h3>
               <button
-                className="quickRow"
-                key={date + item.id}
-                onClick={() => m.openPlanner(date)}
+                onPointerDown={() => {
+                  cancel();
+                  timer.current = setTimeout(() => {
+                    timer.current = -1;
+                    m.openPlanner(m.tomorrowISO);
+                  }, 600);
+                }}
+                onPointerCancel={cancel}
+                onPointerLeave={cancel}
+                onPointerUp={cancel}
+                onClick={() => {
+                  if (timer.current !== -1) m.openPlanner(today);
+                }}
+                title="Удерживайте для перехода к завтрашнему плану"
               >
+                План дня <ChevronRight />
+              </button>
+            </header>
+            {next ? (
+              <button
+                className="nextClass"
+                onClick={() => m.openPlanner(next.date)}
+              >
+                <span className="when">
+                  {next.date === today
+                    ? "Сегодня"
+                    : next.date === m.tomorrowISO
+                      ? "Завтра"
+                      : formatRuDate(next.date)}{" "}
+                  · {next.start} – {next.end}
+                </span>
+                <strong>{next.title}</strong>
+                <span>
+                  <MapPin />
+                  {next.place} · {next.teacher}
+                </span>
+                <span className="countdown">
+                  <Clock3 />
+                  {next.date === today && next.start <= time
+                    ? "До конца"
+                    : "До начала"}{" "}
+                  {countdown(left)}
+                </span>
+              </button>
+            ) : (
+              <p>Предстоящих занятий нет</p>
+            )}
+            {study.length > 0 && (
+              <details className="suite">
+                <summary>Все занятия · {study.length}</summary>
+                {study.map((l) => (
+                  <p key={l.id}>
+                    {l.start} – {l.end} · {l.title} · {l.place}
+                  </p>
+                ))}
+              </details>
+            )}
+          </section>
+        )}
+        {!prefs.duty && (
+          <section
+            className="glass dayPanel service"
+            style={{ order: prefs.first === "duty" ? -1 : 0 }}
+          >
+            <header>
+              <span className="badge3">
+                <ShieldCheck />
+              </span>
+              <h3>Мой наряд</h3>
+            </header>
+            {!duties.length && (
+              <p>
+                {id ? "Впереди нет назначений" : "Сначала выберите профиль"}
+              </p>
+            )}
+            {duties.map((s) => {
+              const seen = acknowledged(m.hub.acks, s.date, s.id, id);
+              const mins = s.start
+                ? Math.ceil(
+                    (+new Date(s.date + "T" + s.start) - +clock) / 60000,
+                  )
+                : 0;
+              return (
+                <div key={s.date + s.id} className="dutyEntry">
+                  <span className="when">
+                    {s.date === today
+                      ? "Сегодня"
+                      : s.date === m.tomorrowISO
+                        ? "Завтра"
+                        : formatRuDate(s.date)}
+                    {s.start &&
+                      " · " +
+                        s.start +
+                        " – " +
+                        s.end +
+                        (overnight(s) ? " (+1 день)" : "")}
+                  </span>
+                  <strong>{s.title}</strong>
+                  {s.start && (
+                    <span>
+                      {mins > 0
+                        ? "Через " + countdown(mins)
+                        : overnight(s) || s.end > time
+                          ? "Идёт смена"
+                          : "Смена завершена"}
+                    </span>
+                  )}
+                  {m.teamEnabled && (
+                    <button
+                      disabled={seen}
+                      onClick={() =>
+                        m.act({ kind: "ack", date: s.date, id: s.id })
+                      }
+                    >
+                      {seen ? "Ознакомлен" : "Подтвердить ознакомление"}
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </section>
+        )}
+        {!prefs.tasks && (
+          <section
+            className="glass dayPanel checklist"
+            style={{ order: prefs.first === "tasks" ? -1 : 0 }}
+          >
+            <header>
+              <span className="badge3">
                 <ClipboardCheck />
+              </span>
+              <h3>Мои поручения</h3>
+              <span>{tasks.length}</span>
+            </header>
+            {!tasks.length && (
+              <p>
+                {id ? "Все поручения выполнены" : "Сначала выберите профиль"}
+              </p>
+            )}
+            {tasks.map(({ date, item }) => (
+              <button key={date + item.id} onClick={() => m.openPlanner(date)}>
                 <span>
                   {item.title}
-                  <small className={date < today ? "pastDue" : ""}>
-                    {date < today ? "Просрочено · " : "До "}
+                  <small>
+                    {date < today
+                      ? "Просрочено · "
+                      : date === today
+                        ? "Сегодня · "
+                        : "До "}
                     {formatRuDate(date)}
                   </small>
                 </span>
+                <ChevronRight />
               </button>
             ))}
-          </article>
+          </section>
         )}
-        {m.teamEnabled && !prefs.feed && post && (
-          <p className={post.urgent ? "pastDue" : ""}>
-            {post.urgent ? "Срочно · " : ""}
-            {post.title}
-          </p>
-        )}
-        <div className="line">
-          <button
-            onPointerDown={() => {
-              cancel();
-              timer.current = setTimeout(() => {
-                timer.current = -1;
-                m.openPlanner(m.tomorrowISO);
-              }, 600);
-            }}
-            onPointerCancel={cancel}
-            onPointerLeave={cancel}
-            onPointerUp={cancel}
-            onClick={() => {
-              if (timer.current !== -1) m.openPlanner(today);
-            }}
-            title="Удерживайте для перехода к завтрашнему плану"
-          >
-            План дня
-          </button>
-        </div>
-        <Settings m={m} prefs={prefs} change={change} />
-      </section>
+      </div>
+      <Warnings m={m} date={today} personal />
       {m.teamEnabled && !prefs.feed && <Feed m={m} />}
       {m.teamEnabled && (id || m.isUserAdmin) && <Exchange m={m} />}
     </>

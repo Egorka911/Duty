@@ -10,6 +10,7 @@ Deno.serve(async (req) => {
     req.headers.get("x-duty-secret") !== secret
   )
     return new Response(null, { status: 403 });
+  const room = encodeURIComponent(Deno.env.get("DUTY_ROOM") || "demo_room");
   const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
   async function db(path: string, method = "GET", row?: unknown) {
     const r = await fetch(Deno.env.get("SUPABASE_URL") + "/rest/v1/" + path, {
@@ -33,13 +34,17 @@ Deno.serve(async (req) => {
     const now = new Date(),
       cutoff = encodeURIComponent(new Date(+now - 15 * 60000).toISOString());
     const [current] = await db(
-      "duty_history?room_code=eq.demo_room&select=id,snapshot,created_at&order=id.desc&limit=1",
+      "duty_history?room_code=eq." +
+        room +
+        "&select=id,snapshot,created_at&order=id.desc&limit=1",
     );
     if (!current) return Response.json({ sent: 0 });
     const recent = Date.parse(current.created_at) >= +now - 15 * 60000;
     const [previous] = recent
       ? await db(
-          "duty_history?room_code=eq.demo_room&select=snapshot&created_at=lt." +
+          "duty_history?room_code=eq." +
+            room +
+            "&select=snapshot&created_at=lt." +
             cutoff +
             "&order=id.desc&limit=1",
         )
@@ -86,7 +91,7 @@ Deno.serve(async (req) => {
               signal: AbortSignal.timeout(6000),
             },
           );
-          if (!r.ok) throw Error();
+          if (!r.ok || !(await r.json()).ok) throw Error();
           sent++;
         } catch {
           failed++;
