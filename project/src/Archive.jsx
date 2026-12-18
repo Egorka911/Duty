@@ -129,6 +129,8 @@ export default function Archive(props) {
                         </div>
                       </div>
                       <button
+                        aria-label={"Восстановить · " + bk.label}
+                        title="Восстановить"
                         onClick={() => restoreBackupSnapshot(bk)}
                         className="px-2.5 py-1 rounded-lg bg-amber-500 text-slate-950 font-extrabold text-[11px]"
                       >

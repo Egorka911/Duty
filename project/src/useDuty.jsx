@@ -68,7 +68,7 @@ function HighlightText({ text, query }) {
     </span>
   );
 }
-export function useDuty() {
+export function useDuty(initialAccess = null) {
   const [todayISO, setToday] = useState(() => toISO(new Date()));
   useEffect(() => {
     const run = () => setToday(toISO(new Date()));
@@ -116,6 +116,7 @@ export function useDuty() {
   const [toast, setToast] = useState(null);
   const [cloudStatus, setCloudStatus] = useState("⏳ Синхронизация...");
   const [waiting, setWaiting] = useState(true);
+  const [loaded, setLoaded] = useState(DEMO);
   const [offline, setOffline] = useState(false);
   const [pendingSync, setPendingSync] = useState(false);
 
@@ -227,6 +228,7 @@ export function useDuty() {
   const [newTplCount, setNewTplCount] = useState(1);
 
   useEffect(() => {
+    window.DutyNative?.darkBars?.(darkMode);
     localStorage.dutyPalette = theme;
     /** @type {HTMLMetaElement} */ (
       document.querySelector("meta[name=theme-color]")
@@ -238,7 +240,11 @@ export function useDuty() {
     }[theme];
   }, [theme]);
   useEffect(
-    () => void localStorage.setItem("bat_v12_members", JSON.stringify(members)),
+    () =>
+      void (
+        !DEMO &&
+        localStorage.setItem("bat_v12_members", JSON.stringify(members))
+      ),
     [members],
   );
   useEffect(
@@ -251,7 +257,10 @@ export function useDuty() {
   );
   useEffect(
     () =>
-      void localStorage.setItem("bat_v12_schedules", JSON.stringify(schedules)),
+      void (
+        !DEMO &&
+        localStorage.setItem("bat_v12_schedules", JSON.stringify(schedules))
+      ),
     [schedules],
   );
   useEffect(
@@ -259,7 +268,11 @@ export function useDuty() {
     [logs],
   );
   useEffect(
-    () => void localStorage.setItem("bat_v12_backups", JSON.stringify(backups)),
+    () =>
+      void (
+        !DEMO &&
+        localStorage.setItem("bat_v12_backups", JSON.stringify(backups))
+      ),
     [backups],
   );
 
@@ -456,6 +469,7 @@ export function useDuty() {
     version,
     request,
   } = useSync({
+    initialAccess,
     maxShiftsPerWeek,
     hub,
     setHub,
@@ -474,6 +488,7 @@ export function useDuty() {
     setBackups,
     setCloudStatus,
     setWaiting,
+    setLoaded,
     setOffline,
     setPendingSync,
   });
@@ -1692,6 +1707,22 @@ export function useDuty() {
       w.push("Уже назначен");
     if (isRecoveringFromBatteryDuty(memberId, dateStr))
       w.push("Отдыхает после наряда");
+    const title = modalSlot?.slot?.title || "Наряд по батарее";
+    const penalty = !!modalSlot && assignMode === "PENALTY";
+    const limit = restriction(schedules, dateStr, m, title, hub.rules, penalty);
+    if (limit) w.push(limit);
+    if (maxShiftsPerWeek && !penalty) {
+      const monday = addDaysISO(
+        dateStr,
+        -((new Date(dateStr + "T12:00").getDay() + 6) % 7),
+      );
+      let shifts = 0;
+      for (let i = 0; i < 7; i++) {
+        const d = addDaysISO(monday, i);
+        if (d !== dateStr) shifts += countDay(schedules[d], memberId);
+      }
+      if (shifts >= maxShiftsPerWeek) w.push("Недельный лимит");
+    }
     return w;
   };
 
@@ -2025,10 +2056,16 @@ export function useDuty() {
     const next = { ...target };
     if (id === "primary") next.note = day.note;
     else {
-      const entry = day.planner.find((i) => i.id === id);
+      const entry = day.planner?.find((i) => i.id === id);
+      if (!entry) return showToast("Запись не найдена");
       if (
-        Object.values(schedules).some(
-          (d) => d.date !== date && d.planner?.some((i) => i.id === id),
+        entry.kind === "task" &&
+        !members.some((m) => String(m.id) === String(entry.memberId))
+      )
+        return showToast("Исполнитель отсутствует в списке");
+      if (
+        Object.entries(schedules).some(
+          ([k, d]) => k !== date && d.planner?.some((i) => i.id === id),
         )
       )
         return showToast("Запись перенесена на другую дату");
@@ -2288,6 +2325,7 @@ export function useDuty() {
     noteText,
     notify,
     offer,
+    loaded,
     offline,
     offset,
     peak,

@@ -53,7 +53,7 @@ Deno.serve(async (req) => {
     "Access-Control-Allow-Origin":
       req.headers.get("origin") === "https://appassets.androidplatform.net"
         ? "https://appassets.androidplatform.net"
-        : "https://egorka911.github.io",
+        : (Deno.env.get("DUTY_ORIGIN")||"https://egorka911.github.io"),
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     "Access-Control-Allow-Headers": "apikey, content-type, authorization",
     "Cache-Control": "no-store",

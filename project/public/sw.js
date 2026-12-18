@@ -1,4 +1,4 @@
-const cacheName = "duty-classic-4.0.1-preview";
+const cacheName = "duty-classic-4.0.2-preview";
 const shell = [
   "./index.html",
   "./manifest.webmanifest",

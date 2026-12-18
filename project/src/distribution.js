@@ -39,8 +39,12 @@ export const validateSchedule = (scheduleMap, memberList) => {
   });
   return { errors, emptySlots };
 };
-import {countDay, special, restriction} from "../supabase/functions/_shared/limits.mjs";
-export {countDay, special, restriction};
+import {
+  countDay,
+  special,
+  restriction,
+} from "../supabase/functions/_shared/limits.mjs";
+export { countDay, special, restriction };
 export function distribution(maxShiftsPerWeek = 0, rules = {}, variant = 0) {
   const fixed = (s) => s.locked || s.isPenalty || (s.isManual && s.memberId);
   const regular = (day, id) =>
@@ -64,6 +68,14 @@ export function distribution(maxShiftsPerWeek = 0, rules = {}, variant = 0) {
       week: 0,
     }));
     let cursor = Math.floor(Date.parse(date) / 86400000) % people.length;
+    if (rules.balanceSpecial && special(date, rules) === "holiday") {
+      const oldest = addDaysISO(date, -366),
+        recent = addDaysISO(date, -30);
+      for (const d of new Set(rules.holidays || []))
+        if (d >= oldest && d < recent)
+          for (const entry of entries)
+            entry.special += countDay(map[d], entry.m.id);
+    }
     for (let back = 30; back >= 1; back--) {
       const d = addDaysISO(date, -back),
         day = map[d];

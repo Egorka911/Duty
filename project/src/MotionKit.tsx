@@ -44,7 +44,7 @@ export function Splash() {
               "px," +
               (b.y - a.y + (b.height - a.height) / 2) +
               "px) scale(" +
-              Math.min(46,b.width) / a.width +
+              Math.min(46, b.width) / a.width +
               ")",
           },
         ],
@@ -72,7 +72,12 @@ export function Splash() {
 export function Atmosphere() {
   return (
     <div className="air" aria-hidden="true">
-      <svg viewBox="0 0 500 920" preserveAspectRatio="xMidYMid slice" fill="none" stroke="currentColor">
+      <svg
+        viewBox="0 0 500 920"
+        preserveAspectRatio="xMidYMid slice"
+        fill="none"
+        stroke="currentColor"
+      >
         <defs>
           <g id="contours">
             {Array.from({ length: 22 }, (_, i) => (
@@ -325,7 +330,21 @@ function lensMap() {
 }
 let rim = "";
 export function Refraction() {
-  if (!rim) rim = lensMap();
+  const [ready, setReady] = useState(!!rim);
+  useEffect(() => {
+    if (
+      ready ||
+      navigator.hardwareConcurrency <= 2 ||
+      matchMedia("(prefers-reduced-motion: reduce)").matches
+    )
+      return;
+    const id = requestAnimationFrame(() => {
+      rim = lensMap();
+      setReady(!!rim);
+    });
+    return () => cancelAnimationFrame(id);
+  }, [ready]);
+  if (!ready) return null;
   return (
     <svg
       style={{ position: "fixed", pointerEvents: "none" }}

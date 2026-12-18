@@ -1,5 +1,5 @@
 """Private OCR, profile, themes and widget. All browser traffic is intercepted."""
-import os
+import os,gzip
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 
@@ -10,7 +10,9 @@ with sync_playwright() as pw:
     errors, requests = [], []
     def route(r):
         if r.request.url == "https://example.invalid/demo":
-            return r.fulfill(path=Path("Duty-Demo.html"))
+            return r.fulfill(path=Path("android/assets/demo.html" if os.getenv("APK_ASSETS") else "Duty-Demo.html"))
+        if os.getenv("APK_ASSETS") and r.request.url=="https://example.invalid/ocr-4.js":
+            return r.fulfill(body=gzip.decompress(Path("android/assets/ocr-4.js.gz").read_bytes()),content_type="text/javascript")
         requests.append(r.request.url)
         r.abort()
     p.on("pageerror", lambda e:errors.append(str(e)))

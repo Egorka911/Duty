@@ -188,6 +188,16 @@ export function ManualSchedule({ m }) {
       onToggle={(e) => {
         if (e.currentTarget.open && !rows.length)
           edit([blankLesson(m.planDate)]);
+        if (!e.currentTarget.open && rows.length === 1) {
+          const form = e.currentTarget.querySelector("form");
+          if (
+            form &&
+            Array.from(form.querySelectorAll("input")).every(
+              (i) => i.value === i.defaultValue,
+            )
+          )
+            edit([]);
+        }
       }}
     >
       <summary>
@@ -231,7 +241,18 @@ function LessonBatch({ m, rows, edit, finish, manual = false }) {
         };
       });
       const schedules = importRows(m.schedules, m.members, ready);
-      if (m.commit("Занятия добавлены · " + rows.length, { schedules }, true)) {
+      const dates = ready.map((x) => x.date).sort();
+      const range =
+        dates[0] === dates.at(-1)
+          ? ""
+          : " · " + dates[0] + " — " + dates.at(-1);
+      if (
+        m.commit(
+          "Занятия добавлены · " + rows.length + range,
+          { schedules },
+          true,
+        )
+      ) {
         m.setPlanDate(ready[0].date);
         finish();
         fail("");
@@ -284,7 +305,7 @@ function LessonBatch({ m, rows, edit, finish, manual = false }) {
               {label}
               <input
                 required
-                maxLength={200}
+                maxLength={{ title: 300, teacher: 100, place: 150 }[k]}
                 name={i + k}
                 defaultValue={item[k]}
               />

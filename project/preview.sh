@@ -1,6 +1,6 @@
 #!/bin/bash
 set -eu
-cp Duty-Demo.html android/assets/index.html
+mv android/assets/demo.html android/assets/index.html
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 export STORE="$tmp/test.p12" PASSFILE="$tmp/password"

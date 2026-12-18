@@ -33,15 +33,21 @@ export async function access(action, details = {}) {
   return response.json();
 }
 export function Gate({ children }) {
+  const checking = React.useRef(false),
+    initial = React.useRef(null);
+  const admitted = (state) => ["owner", "approved"].includes(state);
   const [state, set] = useState(
       tg?.initData || window.DutyNative?.token() ? "checking" : "browser",
     ),
     [busy, wait] = useState(false);
   async function check(action = "status") {
-    if ((!window.DutyNative?.token() && !tg?.initData) || busy) return;
+    if ((!window.DutyNative?.token() && !tg?.initData) || checking.current)
+      return;
+    checking.current = true;
     wait(true);
     try {
-      set((await access(action)).status);
+      initial.current = await access(action);
+      set(initial.current.status);
     } catch (e) {
       set((old) =>
         e.message === "401"
@@ -53,11 +59,13 @@ export function Gate({ children }) {
               : "error",
       );
     } finally {
+      checking.current = false;
       wait(false);
     }
   }
   useEffect(() => {
-    if (!window.DutyNative?.token() && !tg?.initData) return;
+    if (admitted(state) || (!window.DutyNative?.token() && !tg?.initData))
+      return;
     check();
     const interval = setInterval(() => check(), 30000);
     const recheck = () => {
@@ -70,9 +78,10 @@ export function Gate({ children }) {
       document.removeEventListener("visibilitychange", recheck);
       window.removeEventListener("online", recheck);
     };
-  }, []);
+  }, [admitted(state)]);
   if (window.DutyNative && !window.DutyNative.token()) return <SignIn />;
-  if (state === "owner" || state === "approved") return children;
+  if (admitted(state))
+    return React.cloneElement(children, { initialAccess: initial.current });
   const [title, desc] = {
     browser: [
       "Вход через Telegram",
@@ -106,7 +115,7 @@ export function Gate({ children }) {
         <div className="gateIcon">
           {state === "pending" ? <Shield /> : <Mark />}
         </div>
-        <b>Duty · {DUTY_CLIENT.version ?? "4.0.1"}</b>
+        <b>Duty · {DUTY_CLIENT.version ?? "4.0.2"}</b>
         <h1>{title}</h1>
         <p>{desc}</p>
         {["error", "browser", "expired"].includes(state) && <Offline />}
@@ -130,7 +139,7 @@ export function Gate({ children }) {
     </main>
   );
 }
-export function Binding({ model: m, user: r }) {
+export function Binding({ model: m, user: r, refresh = null }) {
   return (
     <form
       className="suite compact"
@@ -145,6 +154,7 @@ export function Binding({ model: m, user: r }) {
               role: f.get("role"),
             },
           });
+          if (refresh) await refresh();
           await m.pullFromCloudNow();
           m.showToast("Привязка сохранена");
         } catch {
@@ -228,7 +238,12 @@ export function Requests({ model }) {
                 : "Доступ закрыт"}
           </p>
           {model.teamEnabled && r.status === "approved" && (
-            <Binding model={model} user={r} />
+            <Binding
+              key={JSON.stringify([r.member_id, r.duty_role])}
+              model={model}
+              user={r}
+              refresh={() => load()}
+            />
           )}
           {r.status !== "approved" && (
             <button

@@ -42,8 +42,8 @@ const tabs = [
   ["TASKS", "Правила", SlidersHorizontal],
   ["CLOUD", "Архив", Box],
 ] as const;
-function App() {
-  const m = useDuty();
+function App({ initialAccess = null }) {
+  const m = useDuty(initialAccess);
   useWidget(m);
   useFlights(m.schedules);
   const [hour, setHour] = React.useState(new Date().getHours());
@@ -58,7 +58,7 @@ function App() {
     !m.waiting &&
     (!m.offline ||
       m.pendingSync ||
-      m.localStorage.getItem("duty21Cached") === "1" ||
+      m.loaded ||
       Object.keys(m.schedules).length > 0);
   const sync = m.cloudStatus.includes("инхронизирован");
   useEffect(() => {
