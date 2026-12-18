@@ -122,6 +122,7 @@ export function LessonFields({ lesson }) {
 export function TaskFlow({ model: m, item, date }) {
   const [error, set] = useState(""),
     [busy, wait] = useState(false);
+  if (!m.teamEnabled) return null;
   const stage = item.done ? "done" : item.stage || "assigned";
   const person = (id) => m.members.find((p) => String(p.id) === id);
   const mine = item.memberId === m.actor.memberId;

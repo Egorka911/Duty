@@ -27,6 +27,7 @@ export function useSync(p) {
   const [profile, identify] = useState(null);
   const [volatile, setVolatile] = useState(false);
   const [conflict, mark] = useState(false);
+  const snapshot = useRef({});
   const draft = useRef(undefined),
     version = useRef(""),
     busy = useRef(false),
@@ -48,6 +49,7 @@ export function useSync(p) {
   function apply(st) {
     if (!st?.schedules || !Array.isArray(st.members))
       throw Error("Invalid snapshot");
+    snapshot.current = st;
     const next = Object.fromEntries(
       Object.entries(st.schedules).map(([d, v]) => [
         d,
@@ -161,15 +163,17 @@ export function useSync(p) {
       return true;
     }
     const state = {
+      ...snapshot.current,
       members,
       taskTemplates,
       schedules,
       logs,
       backups,
-      hub: p.hub,
     };
-    for (const k of Object.keys(state))
+    for (const k of ["members", "taskTemplates", "schedules", "logs", "backups"])
       if (overrides[k] != null) state[k] = overrides[k];
+    // The legacy protocol does not understand team data. Preserve it verbatim.
+    if (profile?.role) Object.assign(state, { hub: overrides.hub ?? p.hub });
     persist({ base: draft.current?.base || version.current, state });
     return flush();
   }

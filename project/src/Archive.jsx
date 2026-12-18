@@ -27,14 +27,16 @@ export default function Archive(props) {
         {!DEMO && <Device />}
         {isUserAdmin && !DEMO && (
           <>
-            <Binding
-              model={props}
-              user={{
-                telegram_id: currentTelegramId,
-                is_editor: true,
-                member_id: props.profile?.memberId,
-              }}
-            />
+            {props.teamEnabled && (
+              <Binding
+                model={props}
+                user={{
+                  telegram_id: currentTelegramId,
+                  is_editor: true,
+                  member_id: props.profile?.memberId,
+                }}
+              />
+            )}
             <Requests model={props} />
           </>
         )}

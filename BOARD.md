@@ -6,6 +6,7 @@
 - [ ] Проверить запуск Duty Test рядом с основной версией на Android.
 
 ## В работе
+- @Egorka911 · [Duty Team 3.0.2 — Android и обновления](https://github.com/Egorka911/Duty/tree/work/duty-android-release).
 Добавь сюда задачу, свой логин и ссылку на ветку. Договоритесь, кто правит общие файлы.
 
 ## На проверке

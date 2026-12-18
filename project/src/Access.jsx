@@ -106,12 +106,14 @@ export function Gate({ children }) {
         <div className="gateIcon">
           {state === "pending" ? <Shield /> : <Mark />}
         </div>
-        <b>Duty · 3.0.1</b>
+        <b>Duty · {DUTY_CLIENT.version ?? "3.0.1"}</b>
         <h1>{title}</h1>
         <p>{desc}</p>
         {["error", "browser", "expired"].includes(state) && <Offline />}
         {state === "browser" || state === "expired" ? (
-          <a href="https://example.invalid">Открыть Telegram</a>
+          <a href={DUTY_CLIENT.bot ?? "https://example.invalid"}>
+            Открыть Telegram
+          </a>
         ) : (
           <button
             disabled={busy}
@@ -225,7 +227,9 @@ export function Requests({ model }) {
                 ? "Новая заявка"
                 : "Доступ закрыт"}
           </p>
-          {r.status === "approved" && <Binding model={model} user={r} />}
+          {model.teamEnabled && r.status === "approved" && (
+            <Binding model={model} user={r} />
+          )}
           {r.status !== "approved" && (
             <button
               disabled={busy}

@@ -133,11 +133,17 @@ export function useDuty() {
   });
   const protectRestDay = true;
 
-  const [localMax] = useState(() =>
+  const [localMax, setLocalMax] = useState(() =>
     Number(localStorage.getItem("bat_v12_maxweek") || 0),
   );
   const maxShiftsPerWeek = hub.rules?.weekly ?? localMax;
   function setMaxShiftsPerWeek(n) {
+    if (!DEMO && !profile?.role) {
+      setLocalMax(n);
+      localStorage.setItem("bat_v12_maxweek", String(n));
+      showToast("Лимит сохранён на этом устройстве");
+      return;
+    }
     commit("Лимит смен сохранён", {
       hub: { ...hub, rules: { ...hub.rules, weekly: n } },
     });
@@ -1864,7 +1870,9 @@ export function useDuty() {
   const who = profile?.memberId || chosenPerson;
   const actor = {
     role: DEMO ? "owner" : profile?.role || (isUserAdmin ? "owner" : "cadet"),
-    memberId: DEMO ? who || String(members[0]?.id || "") : profile?.memberId,
+    // A local selection on the legacy server only filters the already visible schedule.
+    memberId: DEMO ? who || String(members[0]?.id || "")
+      : profile?.role ? profile.memberId : who,
   };
   function commit(label, patch, backup = false) {
     if (!isUserAdmin) return false;
@@ -2149,6 +2157,7 @@ export function useDuty() {
     setOled,
     hub,
     profile,
+    teamEnabled: DEMO || Boolean(profile?.role),
     act,
     actor,
     approve,

@@ -86,6 +86,8 @@ public final class MainActivity extends Activity {
   }
  }
  void launch(final Intent i){runOnUiThread(new Runnable(){public void run(){try{startActivity(i);}catch(Exception e){Toast.makeText(MainActivity.this,"Приложение не найдено",Toast.LENGTH_LONG).show();}}});}
+ Channel channel;
+ boolean isStoppedForUpdates;
  boolean locked,asking;
  byte[] outgoing;
  ValueCallback<Uri[]> chooser;
@@ -102,6 +104,7 @@ public final class MainActivity extends Activity {
      prefs.edit().putBoolean("lock",true).remove("week").apply();
      DayWidget.refresh(MainActivity.this);
      web.setVisibility(View.VISIBLE);
+     if(!setup)channel.resume();
      if(setup)message("Блокировка включена");
     }
     public void onAuthenticationError(int code,CharSequence reason){asking=false;message(reason.toString());if(!setup)finish();}
@@ -109,11 +112,13 @@ public final class MainActivity extends Activity {
  }
  @Override protected void onStop(){
   if(prefs.getBoolean("lock",false)){locked=true;web.setVisibility(View.INVISIBLE);}
+  isStoppedForUpdates=true;
   super.onStop();
  }
  @Override protected void onResume(){
   super.onResume();
-  if(locked)authenticate(false);
+  isStoppedForUpdates=false;
+  if(locked)authenticate(false);else channel.resume();
  }
  @Override protected void onActivityResult(int request,int result,Intent data){
   super.onActivityResult(request,result,data);
@@ -165,6 +170,7 @@ public final class MainActivity extends Activity {
    }
   });
   web.addJavascriptInterface(new Native(),"DutyNative");
+  channel=Channel.attach(this);
   root.addView(web,new FrameLayout.LayoutParams(-1,-1));setContentView(root);web.loadUrl(HOME);
  }
  @Override protected void onDestroy(){web.removeJavascriptInterface("DutyNative");web.destroy();super.onDestroy();}

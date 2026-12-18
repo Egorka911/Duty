@@ -151,7 +151,7 @@ export function Team({ model: m }) {
               ).map((d) => (
                 <p key={d}>
                   {d} · {m.jobs(m.schedules[d], id).join(", ")}
-                  {m.isUserAdmin &&
+                  {m.isUserAdmin && m.teamEnabled &&
                     [
                       ...m.schedules[d].slots
                         .filter((s) => s.memberId === p.id)
@@ -452,7 +452,7 @@ export function History({ model: m }) {
   return (
     <details className="suite glass">
       <summary>История и возврат записей</summary>
-      {!DEMO && (
+      {!DEMO && m.teamEnabled && (
         <button onClick={() => fetchHistory()}>
           Загрузить историю сервера
         </button>

@@ -260,7 +260,7 @@ function Settings({ m, prefs, change }) {
         study: "Занятия",
         tasks: "Поручения",
         duty: "Дежурства",
-        feed: "Объявления",
+        ...(m.teamEnabled ? { feed: "Объявления" } : {}),
       }).map(([k, label]) => (
         <label key={k}>
           <input
@@ -283,7 +283,7 @@ function Settings({ m, prefs, change }) {
         />{" "}
         Чёрная тема OLED
       </label>
-      {!DEMO && (
+      {!DEMO && m.teamEnabled && (
         <button
           onClick={async () => {
             try {
@@ -391,7 +391,11 @@ export function Dashboard({ model: m }) {
         </div>
         <small>
           {formatRuDate(today)} ·{" "}
-          {me ? me.squad + " отд." : "Для персонализации нужна привязка"}
+          {me
+            ? me.squad + " отд."
+            : m.teamEnabled
+              ? "Для персонализации нужна привязка"
+              : "Выбери себя в «Мои дежурства»"}
         </small>
         <div className="seven">
           {week(today).map((d, i) => (
@@ -452,24 +456,25 @@ export function Dashboard({ model: m }) {
                 {formatRuDate(duty)} ·{" "}
                 {m.jobs(m.schedules[duty], id).join(", ")}
               </b>
-              {[
-                ...m.schedules[duty].slots
-                  .filter((s) => String(s.memberId) === id)
-                  .map((s) => s.id),
-                ...(m.schedules[duty].batteryDutyIds?.map(String).includes(id)
-                  ? ["battery"]
-                  : []),
-              ].map((slot) => (
-                <button
-                  key={slot}
-                  disabled={acknowledged(m.hub.acks, duty, slot, id)}
-                  onClick={() => m.act({ kind: "ack", date: duty, id: slot })}
-                >
-                  {acknowledged(m.hub.acks, duty, slot, id)
-                    ? "Ознакомлен"
-                    : "Подтвердить ознакомление"}
-                </button>
-              ))}
+              {m.teamEnabled &&
+                [
+                  ...m.schedules[duty].slots
+                    .filter((s) => String(s.memberId) === id)
+                    .map((s) => s.id),
+                  ...(m.schedules[duty].batteryDutyIds?.map(String).includes(id)
+                    ? ["battery"]
+                    : []),
+                ].map((slot) => (
+                  <button
+                    key={slot}
+                    disabled={acknowledged(m.hub.acks, duty, slot, id)}
+                    onClick={() => m.act({ kind: "ack", date: duty, id: slot })}
+                  >
+                    {acknowledged(m.hub.acks, duty, slot, id)
+                      ? "Ознакомлен"
+                      : "Подтвердить ознакомление"}
+                  </button>
+                ))}
             </article>
           ))}
         {!prefs.tasks && tasks.length > 0 && (
@@ -493,7 +498,7 @@ export function Dashboard({ model: m }) {
             ))}
           </article>
         )}
-        {!prefs.feed && post && (
+        {m.teamEnabled && !prefs.feed && post && (
           <p className={post.urgent ? "pastDue" : ""}>
             {post.urgent ? "Срочно · " : ""}
             {post.title}
@@ -521,8 +526,8 @@ export function Dashboard({ model: m }) {
         </div>
         <Settings m={m} prefs={prefs} change={change} />
       </section>
-      {!prefs.feed && <Feed m={m} />}
-      {(id || m.isUserAdmin) && <Exchange m={m} />}
+      {m.teamEnabled && !prefs.feed && <Feed m={m} />}
+      {m.teamEnabled && (id || m.isUserAdmin) && <Exchange m={m} />}
     </>
   );
 }
