@@ -1338,77 +1338,22 @@ body {
   overflow: hidden;
   pointer-events: none;
   background:
-    radial-gradient(ellipse at 18% 0%, #fbfdff 0%, transparent 42%),
-    radial-gradient(ellipse at 106% 46%, #d7cfff 0%, transparent 45%),
-    linear-gradient(142deg, #deecff, #eef7ff 60%, #d5e7ff);
+    radial-gradient(ellipse at 93% 0%, #c1eee5, transparent 53%),
+    radial-gradient(ellipse at 8% 82%, #dcdbff, transparent 54%),
+    linear-gradient(150deg, #f8fbff, #dceaff);
+  color: #387c9c;
 }
 .air svg {
-  width: 125%;
-  height: 110%;
-  position: absolute;
-  inset: -4% 0 0 -12%;
-  animation: silkDrift 15s ease-in-out alternate infinite;
-  transform-origin: 40% 40%;
-}
-.plume {
-  position: absolute;
-  height: 84vmax;
-  width: 80vmax;
-  left: 45%;
-  top: -23vmax;
-  border-radius: 49% 51% 69% 31% / 57% 62% 38% 43%;
-  background: radial-gradient(
-    ellipse at 35% 78%,
-    #ffffff30 14%,
-    #b1ceff96 34%,
-    #9fb5ffa8 44%,
-    #a9f6ffcc 57%,
-    transparent 70%
-  );
-  box-shadow:
-    inset 6px -4px 14px #ffffffe0,
-    inset 31px -10px 49px #adbbff9e;
-  animation: glide 15s ease-in-out alternate infinite;
-  transform-origin: 40% 48%;
-}
-.plume.tail {
-  left: auto;
-  top: 44%;
-  right: 50%;
-  background: radial-gradient(
-    ellipse at 58% 8%,
-    #91dcff8c 0%,
-    #bbcfff51 37%,
-    #fff8 52%,
-    transparent 63%
-  );
-  box-shadow:
-    inset -12px 21px 12px #fff8,
-    inset -60px 24px 70px #a1e2ff99;
-  animation-delay: -8s;
+  width: 100%;
+  height: 100%;
+  opacity: 0.11;
 }
 .dark .air {
-  background: #101a31;
-}
-.dark .air > * {
-  filter: saturate(170%);
-  opacity: 0.2;
-}
-@keyframes glide {
-  0% {
-    transform: translate(1%, 5%) rotate(9deg) scale(0.96);
-  }
-  50% {
-    transform: translate(-8%, -6%) rotate(46deg);
-  }
-  100% {
-    transform: translate(9%, 1%) rotate(87deg) scale(1.09);
-  }
-}
-@keyframes silkDrift {
-  to {
-    transform: translate(-3%, -5%) rotate(11deg) scale(1.14);
-  }
+  background:
+    radial-gradient(ellipse at 90% 9%, #104444, transparent 53%),
+    radial-gradient(ellipse at 0% 85%, #282556, transparent 50%),
+    #0b182c;
+  color: #72dfce;
 }
 .shell,
 .cap,
@@ -2005,9 +1950,6 @@ body {
   .segment {
     margin-top: -12px;
   }
-  .plume {
-    left: 55%;
-  }
 }
 @media (max-width: 365px) {
   .mast > div:first-child {
@@ -2085,10 +2027,6 @@ body {
 body:has(.shade) {
   overflow: hidden;
 }
-body:has(.shade) .air *,
-body:has(.dialog2[open]) .air * {
-  animation-play-state: paused;
-}
 @media (prefers-reduced-motion: no-preference) {
   .gateIcon .dutyMark,
   .detail .pict {
@@ -2144,3 +2082,199 @@ body:has(.dialog2[open]) .air * {
   background: none;
   color: #155fbd;
 }
+
+/* Daily planner and navigation */
+.light {
+  --blue: #324ac0;
+  --tint: #e7ebff;
+  --mint: #006c64;
+  --gold: #8d5106;
+  --late: #b53339;
+  --frost: linear-gradient(120deg, #fffffff5, #f7fbffdb);
+}
+.dark {
+  color-scheme: dark;
+  --blue: #a7beff;
+  --tint: #263d64;
+  --mint: #6ae4cc;
+  --gold: #ffce80;
+  --late: #ff9a9f;
+  --frost: linear-gradient(120deg, #192e48f7, #13243ded);
+}
+.shell nav.dock.dock {
+  width: min(98%, 680px);
+}
+.dock button b { font-size: clamp(9px, 2.65vw, 11px); }
+.dock button svg, .topbuttons svg, .planGroup h2 svg, .item .pict svg, .planLink > svg:first-child {
+  fill: color-mix(in srgb, currentColor 14%, transparent);
+  stroke-width: 1.95;
+}
+.dock button[aria-current] svg, .planGroup h2 svg {
+  stroke-width: 2.2;
+}
+.dock button[aria-current] span, .segment button[aria-pressed] span {
+  background: linear-gradient(130deg, #3445b6, #006e78);
+}
+.dock button[aria-current] { color: white; }
+.topbuttons button:nth-child(2), .item:nth-child(even):not(.penalty) .pict {
+  color: var(--mint);
+}
+.topbuttons button:last-child { color: var(--gold); }
+.planLink, .planSwitch, .planGroup, .planDate {
+  background: var(--frost);
+  border: 1px solid var(--rim);
+  box-shadow: var(--softShadow);
+  border-radius: 20px;
+}
+.planLink {
+  width: 100%;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  text-align: left;
+  font-size: 14px;
+  color: var(--mint);
+  padding: 11px 15px;
+  margin-bottom: 9px;
+}
+.planLink span { flex: 1; min-width: 0; }
+.planLink small { display: inline-flex; gap: 4px; margin-left: 12px; vertical-align: middle; font-weight: 650; }
+.planLink em {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+  font-style: normal;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.planner { display: grid; gap: 13px; max-width: 710px; margin: auto; }
+.planner > *, .planEditor label { min-width: 0; }
+.planner button, .planEditor button, .planDate label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 42px;
+  min-width: 40px;
+  gap: 6px;
+  border-radius: 15px;
+  font-weight: 650;
+  font-size: 14px;
+  color: var(--blue);
+}
+.planSwitch, .lessonTime, .boardFilters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.planSwitch { padding: 4px; }
+.planSwitch svg, .planPrimary svg { width: 18px; }
+.planner .planSwitch [aria-pressed=true], .planner .planPrimary, .planEditor .planPrimary {
+  color: white;
+  background: linear-gradient(120deg, #3547bb, #006c76);
+  padding: 0 12px;
+}
+.planDate, .planGroup header, .planEditor header, .planEditor footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.planDate { padding: 3px 6px; }
+.planDate label { position: relative; font-size: 15px; color: var(--ink); text-transform: capitalize; }
+.planDate input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+.planDate input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+.planDate label:focus-within { outline: 2px solid var(--blue); }
+.planDate .returnToday { padding: 0 10px; background: var(--tint); }
+.planGroup { padding: 9px 14px; --accent: var(--blue); }
+.group-task { --accent: var(--mint); }
+.group-note { --accent: var(--gold); }
+.planGroup h2, .planEditor h2 {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  font-size: 17px;
+  font-weight: 720;
+  margin: 0;
+}
+.planGroup h2 small { color: var(--muted); font-weight: 500; }
+.planGroup h2 i, .planGroup header button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 12px;
+  color: var(--accent);
+  background: var(--tint);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.planGroup header .planPrimary {display:flex; width:auto;}
+.planGroup h2 svg { width: 21px; }
+.planGroup li {
+  display: flex;
+  align-items: flex-start;
+  border-top: 1px solid var(--line);
+  padding: 13px 0;
+  gap: 8px;
+  font-size: 15px;
+}
+.planGroup ul, .boardFilters { margin-top: 9px; }
+.planGroup li:last-child { padding-bottom: 7px; }
+.entryText { flex: 1; min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.entryText b { font-weight: 650; }
+.group-note .entryText b { font-weight: 500; }
+.planGroup li small, .planGroup p, .planEditor p {
+  display: flex;
+  align-items: center;
+  color: var(--muted);
+  gap: 6px;
+  font-size: 13px;
+  margin: 4px 0 0;
+}
+.planGroup p { padding: 6px 0 8px; }
+.entryText small svg { width: 15px; height: 15px; flex-shrink: 0; }
+.hours { font-variant-numeric: tabular-nums; width: 54px; color: var(--blue); }
+.planGroup li button { color: var(--muted); margin: -7px -6px 0 0; }
+.planGroup li .planCheck { color: var(--mint); margin: -7px 0 0 -7px; }
+.finished .entryText b { text-decoration: line-through; color: var(--muted); }
+.planGroup small.pastDue, .planEditor [role=alert], .planEditor footer button:first-child:not(.planPrimary) { color: var(--late); }
+body:has(.planEditor[open]) { overflow: hidden; }
+.planEditor {
+  color: var(--ink);
+  background: var(--paper);
+  margin: auto;
+  border-radius: 24px;
+  width: min(94vw, 460px);
+  max-height: 92dvh;
+  overflow: auto;
+  padding: 16px;
+}
+.planEditor::backdrop { background: #04132d8a; backdrop-filter: blur(5px); }
+.planEditor form { display: grid; gap: 12px; }
+.planEditor label { display: grid; gap: 4px; font-size: 14px; font-weight: 600; }
+.planEditor :is(input, textarea, select), .boardFilters select {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  font-size: 16px;
+  font-weight: 450;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 8px;
+  background: var(--bg);
+  color: var(--ink);
+}
+.boardFilters select { font-size: 14px; }
+.planEditor footer button.planPrimary { flex: 1; min-height: 46px; }
+@media (max-width: 390px) {
+  .planDate .returnToday { flex-basis: 100%; min-height: 36px; }
+  .planSwitch button { font-size: 13px; }
+  .planGroup { padding-inline: 11px; }
+}
+
+.calendarGrid button { min-height: 56px; height: auto; padding: 3px 1px; }
+.dayMarkers { display:grid; justify-items:center; }
+.daySymbols { display:flex; color:var(--mint); }
+.daySymbols svg { width:clamp(9px, 2.85vw, 14px); height:13px; stroke-width:2.2; }
+.calendarGrid button > span { padding-inline:1px; white-space:nowrap; }

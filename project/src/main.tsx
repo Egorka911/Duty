@@ -1,3 +1,4 @@
+import { Planner } from "./Planner";
 import {
   Refraction,
   Atmosphere,
@@ -12,8 +13,9 @@ import { createRoot } from "react-dom/client";
 import { motion as M, MotionConfig, AnimatePresence } from "motion/react";
 import {
   CalendarDays,
-  ChartNoAxesColumn,
-  Settings2,
+  ChartNoAxesCombined,
+  NotebookTabs,
+  SlidersHorizontal,
   Archive as Box,
   Sun,
   Moon,
@@ -33,8 +35,9 @@ import Notices from "./Notices";
 const tabs = [
   ["TODAY", "Сегодня", House],
   ["SCHEDULE", "Календарь", CalendarDays],
-  ["STATS", "Нагрузки", ChartNoAxesColumn],
-  ["TASKS", "Правила", Settings2],
+  ["PLANNER", "План", NotebookTabs],
+  ["STATS", "Нагрузки", ChartNoAxesCombined],
+  ["TASKS", "Правила", SlidersHorizontal],
   ["CLOUD", "Архив", Box],
 ] as const;
 function App() {
@@ -108,7 +111,7 @@ function App() {
                 </button>
               </div>
             </header>
-            {ready && <Balance model={m} />}
+            {ready && m.tab !== "PLANNER" && <Balance model={m} />}
           </div>
           {m.isUserAdmin && m.lastUndo && (
             <button className="undo2" onClick={m.undoLastAction}>
@@ -172,6 +175,7 @@ function App() {
                     <Calendar {...m} />
                   </M.div>
                 )}
+                {m.tab === "PLANNER" && <Planner model={m} />}
                 {m.tab === "STATS" && <Stats {...m} />}
                 {m.tab === "CLOUD" && <Archive {...m} />}
                 {m.tab === "TASKS" && m.isUserAdmin && <Rules {...m} />}

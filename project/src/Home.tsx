@@ -1,3 +1,4 @@
+import { PlanLink } from "./Planner";
 import { Crystal } from "./Crystal";
 import { Count } from "./MotionKit";
 import { useDirection } from "./effects";
@@ -343,6 +344,7 @@ function Day({
           Дней отдыха после {formatRuDate(prior)} · {daysDiff(iso, prior) - 1}
         </p>
       )}
+      {!personal && <PlanLink model={m} date={iso} />}
       {day.note && <p className="note">{day.note}</p>}
       <div className="list2">
         {duty.length > 0 && (
