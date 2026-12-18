@@ -54,18 +54,18 @@ public final class MainActivity extends Activity {
   }
   @JavascriptInterface public boolean lockEnabled(){return prefs.getBoolean("lock",false);}
   @JavascriptInterface public void setLock(boolean enabled){
-   runOnUiThread(()->{
+   runOnUiThread(new Runnable(){public void run(){
     if(Build.VERSION.SDK_INT<28){message("Требуется Android 9 или новее");return;}
     if(enabled)authenticate(true);
     else if(!locked){prefs.edit().putBoolean("lock",false).apply();getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);message("Блокировка отключена");}
-   });
+   }});
   }
   @JavascriptInterface public void printReport(){
-   runOnUiThread(()->{if(!locked)((PrintManager)getSystemService(PRINT_SERVICE)).print("Duty",web.createPrintDocumentAdapter("Duty"),null);});
+   runOnUiThread(new Runnable(){public void run(){if(!locked)((PrintManager)getSystemService(PRINT_SERVICE)).print("Duty",web.createPrintDocumentAdapter("Duty"),null);}});
   }
   @JavascriptInterface public void download(String name,String url){
    if(url==null||url.length()>16000000||!url.startsWith("data:"))return;
-   runOnUiThread(()->{
+   runOnUiThread(new Runnable(){public void run(){
     if(locked||outgoing!=null)return;
     try{
      String mime=url.substring(5,url.indexOf(";base64,"));
@@ -73,7 +73,7 @@ public final class MainActivity extends Activity {
      outgoing=Base64.decode(url.substring(url.indexOf(',')+1),Base64.DEFAULT);
      startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(mime).putExtra(Intent.EXTRA_TITLE,name),21);
     }catch(Exception e){outgoing=null;message("Не удалось сохранить файл");}
-   });
+   }});
   }
   @JavascriptInterface public void openBot(){launch(new Intent(Intent.ACTION_VIEW,Uri.parse("https://example.invalid")));}
   @JavascriptInterface public void calendar(String date,String title){
@@ -94,7 +94,7 @@ public final class MainActivity extends Activity {
   if(asking||Build.VERSION.SDK_INT<28)return;
   asking=true;
   BiometricPrompt prompt=new BiometricPrompt.Builder(this).setTitle("Открыть Duty")
-    .setNegativeButton("Отмена",getMainExecutor(),(d,w)->{asking=false;if(!setup)finish();}).build();
+    .setNegativeButton("Отмена",getMainExecutor(),new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int w){asking=false;if(!setup)finish();}}).build();
   prompt.authenticate(new CancellationSignal(),getMainExecutor(),new BiometricPrompt.AuthenticationCallback(){
     public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result){
      asking=false;locked=false;
