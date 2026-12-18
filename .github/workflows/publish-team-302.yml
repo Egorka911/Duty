@@ -1,0 +1,25 @@
+name: Publish Duty Team 3.0.2
+on:
+  push:
+    branches: [main]
+    paths: ['Duty-Team-3.0.2.apk']
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify and publish signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          apk=Duty-Team-3.0.2.apk
+          echo "62d2ccf431679a86f3cdd5fc3998b10ffff4c16bd13d834d42d5bc82ccad25f9  $apk" | sha256sum -c -
+          gh release create team-v3.0.2 "$apk" --target "$GITHUB_SHA" --title "Duty Team 3.0.2" --notes "Отдельное Android-приложение. Код входа доступен в Telegram в разделе «Архив». Повторная привязка может завершить прежний сеанс Android. Доступны график, занятия, заметки и поручения. Для персональных ролей, обменов и уведомлений через бота потребуется обновление сервера."
+          gh release download team-v3.0.2 --pattern "$apk" --dir "$RUNNER_TEMP"
+          cmp "$apk" "$RUNNER_TEMP/$apk"
