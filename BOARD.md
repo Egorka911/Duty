@@ -6,10 +6,14 @@
 - [ ] Проверить запуск Duty Test рядом с основной версией на Android.
 
 ## В работе
-- @Egorka911 · [Duty Team 3.0.2 — Android и обновления](https://github.com/Egorka911/Duty/tree/work/duty-android-release).
 Добавь сюда задачу, свой логин и ссылку на ветку. Договоритесь, кто правит общие файлы.
 
 ## На проверке
+- @Egorka911 · [PR #4 — Duty Team 3.0.2](https://github.com/Egorka911/Duty/pull/4) · [work/duty-android-release](https://github.com/Egorka911/Duty/tree/work/duty-android-release) · включает #3.
+  1. Установить Team рядом с прежней Duty. Проверить «Проверить обновления» до входа и в «Архиве».
+  2. На тестовой комнате открыть график через Telegram под двумя аккаунтами. Проверить заметки, занятие и поручение с правами редактора и читателя.
+  3. При следующем подписанном релизе проверить отказ, установку и сохранение сессии. Инструкция в `project/android/TEAM.md`.
+
 - @Egorka911 · [PR #3 — Duty Test 3.0.1](https://github.com/Egorka911/Duty/pull/3) · [work/duty-3-fixes](https://github.com/Egorka911/Duty/tree/work/duty-3-fixes) · включает #2.
   1. Подтвердить общий наряд от двух профилей. Проверить обе отметки в отчётах.
   2. Сбросить тестовый график с заявкой на обмен. Проверить очистку, отмену и восстановление снимка.
