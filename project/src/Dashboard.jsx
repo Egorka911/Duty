@@ -1,3 +1,4 @@
+const slotKey = (date, id) => JSON.stringify([date, id]);
 import { Sky } from "./Sky";
 import { Cabinet } from "./Cabinet";
 import { Warnings } from "./Learning";
@@ -110,7 +111,8 @@ function Feed({ m }) {
           {p.options.map((o, i) => (
             <button
               key={i}
-              aria-pressed={p.votes[id] === i}
+              disabled={!id && !m.isUserAdmin}
+              aria-pressed={p.votes[id || "admin"] === i}
               onClick={() => m.act({ kind: "vote", id: p.id, vote: i })}
             >
               {o} · {Object.values(p.votes).filter((v) => v === i).length}
@@ -122,7 +124,7 @@ function Feed({ m }) {
               disabled={p.reads.includes(id || "admin")}
               onClick={() => m.act({ kind: "read", id: p.id })}
             >
-              Прочитано · {p.reads.length}
+              Прочитано · {p.readCount ?? p.reads.length}
             </button>
           )}
           {role !== "cadet" && (
@@ -171,7 +173,7 @@ function Exchange({ m }) {
       {slots.map(
         (s, i) =>
           (String(s.memberId) === who) === mine && (
-            <option key={i} value={i}>
+            <option key={slotKey(s.date, s.id)} value={slotKey(s.date, s.id)}>
               {formatRuDate(s.date)} · {s.title} ·{" "}
               {m.getMember(s.memberId)?.fullName}
             </option>
@@ -190,8 +192,9 @@ function Exchange({ m }) {
           onSubmit={(e) => {
             e.preventDefault();
             const f = new FormData(e.currentTarget),
-              a = slots[Number(f.get("a"))],
-              b = slots[Number(f.get("b"))];
+              a = slots.find((s) => slotKey(s.date, s.id) === f.get("a")),
+              b = slots.find((s) => slotKey(s.date, s.id) === f.get("b"));
+            if (!a || !b) return m.showToast("Выберите смены заново");
             m.act({
               kind: "swap",
               date: a.date,
@@ -368,6 +371,10 @@ function Settings({ m, prefs, change }) {
     </details>
   );
 }
+const StaticSky = React.memo(Sky),
+  ProfilePanel = React.memo(Cabinet),
+  Bulletins = React.memo(Feed),
+  Exchanges = React.memo(Exchange);
 export function Dashboard({ model: m }) {
   const [clock, tick] = useState(new Date()),
     [prefs, change] = useState(() => {
@@ -392,17 +399,20 @@ export function Dashboard({ model: m }) {
       .map((x) => ({ ...x, date })),
   );
   const next = upcoming[0];
-  const left = next
-    ? Math.ceil(
-        (+new Date(
-          next.date +
-            "T" +
-            (next.date > today || time < next.start ? next.start : next.end),
-        ) -
-          +clock) /
-          60000,
-      )
-    : 0;
+  const left = Math.max(
+    0,
+    next
+      ? Math.ceil(
+          (+new Date(
+            next.date +
+              "T" +
+              (next.date > today || time < next.start ? next.start : next.end),
+          ) -
+            +clock) /
+            60000,
+        )
+      : 0,
+  );
   const tasks = id ? board(m.schedules, id, "open") : [];
   const duties = [addDaysISO(today, -1), ...dates]
     .flatMap((date) =>
@@ -438,7 +448,7 @@ export function Dashboard({ model: m }) {
   return (
     <>
       <section className="suite glass overview">
-        <Sky />
+        <StaticSky />
         <div className="dayTitle">
           <div>
             <h2>Мой день</h2>
@@ -452,7 +462,7 @@ export function Dashboard({ model: m }) {
           </div>
           <Settings m={m} prefs={prefs} change={change} />
         </div>
-        <Cabinet key={id} m={m} me={me} />
+        <ProfilePanel key={id} m={m} me={me} />
         <div className="seven">
           {week(today).map((d, i) => (
             <button
@@ -647,8 +657,8 @@ export function Dashboard({ model: m }) {
         )}
       </div>
       <Warnings m={m} date={today} personal />
-      {m.teamEnabled && !prefs.feed && <Feed m={m} />}
-      {m.teamEnabled && (id || m.isUserAdmin) && <Exchange m={m} />}
+      {m.teamEnabled && !prefs.feed && <Bulletins m={m} />}
+      {m.teamEnabled && (id || m.isUserAdmin) && <Exchanges m={m} />}
     </>
   );
 }

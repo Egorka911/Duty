@@ -28,12 +28,15 @@ export async function actions({
       !row.state_json.members.some((m: any) => String(m.id) === input.memberId)
     )
       return reply(400);
+    const [existing] = await db(
+      acl + "?select=member_id&telegram_id=eq." + input.target,
+    );
     const changed = await db(
       acl + "?status=eq.approved&telegram_id=eq." + input.target,
       "PATCH",
       {
         member_id: input.memberId || null,
-        notify: false,
+        ...(existing?.member_id === input.memberId ? {} : { notify: false }),
         duty_role: input.memberId ? input.role : "cadet",
       },
     );
@@ -43,6 +46,7 @@ export async function actions({
     if (input.enabled === true && !account.member_id) return reply(400);
     await db(acl + "?telegram_id=eq." + user.id, "PATCH", {
       notify: input.enabled === true,
+      notify_room: input.enabled === true ? decodeURIComponent(room) : null,
     });
     return reply(200);
   }

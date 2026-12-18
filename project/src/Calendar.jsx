@@ -298,6 +298,8 @@ export default function Calendar(props) {
                 {isUserAdmin && (
                   <div className="flex items-center gap-1 flex-wrap">
                     <button
+                      aria-label="Заметка дня"
+                      title="Заметка дня"
                       onClick={() => {
                         setNoteModalDate(day.date);
                         setNoteText(day.note || "");
@@ -319,6 +321,8 @@ export default function Calendar(props) {
                       </svg>
                     </button>
                     <button
+                      aria-label="Копировать структуру"
+                      title="Копировать структуру"
                       onClick={() => copyDayStructure(day.date)}
                       className="text-[10px] font-bold px-2 py-1 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
                     >
@@ -337,6 +341,8 @@ export default function Calendar(props) {
                       </svg>
                     </button>
                     <button
+                      aria-label="Наряд по батарее"
+                      title="Наряд по батарее"
                       onClick={() => setBatteryModalDate(day.date)}
                       className="text-[10px] font-bold px-2 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-800"
                     >
@@ -355,6 +361,8 @@ export default function Calendar(props) {
                       </svg>
                     </button>
                     <button
+                      aria-label="Добавить задачу"
+                      title="Добавить задачу"
                       onClick={() => setAddSlotDate(day.date)}
                       className="text-[10px] font-bold px-2 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-800"
                     >
@@ -362,6 +370,8 @@ export default function Calendar(props) {
                     </button>
                     {(day.slots?.length > 0 || batteryIds.length > 0) && (
                       <button
+                        aria-label="Очистить сутки"
+                        title="Очистить сутки"
                         onClick={() => askConfirmClearDay(day.date)}
                         className="text-[10px] font-bold px-2 py-1 rounded-lg bg-rose-50 text-rose-600 border border-rose-200 dark:bg-rose-950 dark:text-rose-300 dark:border-rose-800"
                       >
@@ -532,6 +542,8 @@ export default function Calendar(props) {
                           <div className="flex items-center gap-1 shrink-0">
                             {slot.memberId && (
                               <button
+                                aria-label="Снять назначение"
+                                title="Снять назначение"
                                 onClick={(e) =>
                                   clearSlotAssignment(day.date, slot, e)
                                 }
@@ -553,6 +565,8 @@ export default function Calendar(props) {
                               </button>
                             )}
                             <button
+                              aria-label="Лучший кандидат"
+                              title="Лучший кандидат"
                               onClick={(e) =>
                                 replaceWithBestCandidate(day.date, slot, e)
                               }
@@ -561,6 +575,8 @@ export default function Calendar(props) {
                               ⭐
                             </button>
                             <button
+                              aria-label="Следующий в очереди"
+                              title="Следующий в очереди"
                               onClick={(e) =>
                                 replaceWithRandomLeastLoaded(day.date, slot, e)
                               }
@@ -581,6 +597,8 @@ export default function Calendar(props) {
                               </svg>
                             </button>
                             <button
+                              aria-label="Удалить задачу"
+                              title="Удалить задачу"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 askConfirmDeleteSlot(day.date, slot);

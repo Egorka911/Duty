@@ -1,7 +1,13 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { addDaysISO } from "./dates";
 import { classes, intervals } from "../supabase/functions/_shared/day.mjs";
 export function useWidget(m) {
+  const [lock, refresh] = useState(0);
+  useEffect(() => {
+    const run = () => refresh((n) => n + 1);
+    window.addEventListener("duty-lock", run);
+    return () => window.removeEventListener("duty-lock", run);
+  }, []);
   const id = m.actor.memberId;
   useEffect(() => {
     if (!window.DutyNative?.widget || m.waiting || m.offline || m.pendingSync)
@@ -34,6 +40,7 @@ export function useWidget(m) {
     });
     window.DutyNative.widget(lines.join("\n"));
   }, [
+    lock,
     m.todayISO,
     id,
     m.schedules,

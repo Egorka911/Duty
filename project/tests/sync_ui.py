@@ -27,6 +27,7 @@ with sync_playwright() as pw:
    return r.fulfill(json=dict(updated_at='v3'))
   r.fulfill(json=dict(status=role))
  p.route("**/*",route)
+ p.add_init_script("localStorage.setItem('duty21Cached','1')")
  p.goto('https://example.invalid/')
  p.locator('.planLink').first.click()
  p.get_by_label('Добавить · Заметки').click()

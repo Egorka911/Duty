@@ -80,6 +80,7 @@ export function useSync(p) {
     p.setHub?.(st.hub || {});
     p.setMembers(st.members);
     p.setSchedules(next);
+    p.setLoaded?.(true);
     if (Array.isArray(st.taskTemplates)) p.setTaskTemplates(st.taskTemplates);
     p.setLogs(
       [...new Map((st.logs || []).map((l) => [l.id, l])).values()].slice(
@@ -107,9 +108,11 @@ export function useSync(p) {
         signal: AbortSignal.timeout?.(16000),
       },
     );
+  const volatileDraft = useRef(false);
   function persist(item) {
     draft.current = item;
     const ok = storage.setItem(key, JSON.stringify(item));
+    volatileDraft.current = !ok && !!item;
     setVolatile(!ok && !!item);
     setPendingSync(!!item);
   }
@@ -135,10 +138,22 @@ export function useSync(p) {
             return false;
           }
         }
-        if (result.status === 403) {
+        if (result.status === 401 || result.status === 403) {
           grant(false);
           authorized.current = false;
-          status("Заново откройте приложение в Telegram");
+          status(
+            window.DutyNative
+              ? "Войдите на телефоне повторно"
+              : "Заново откройте приложение в Telegram",
+          );
+          if (
+            window.DutyNative &&
+            result.status === 401 &&
+            !volatileDraft.current
+          ) {
+            window.DutyNative.clear();
+            location.reload();
+          }
           return false;
         }
         if (!saved && !result.ok) throw Error();
@@ -206,6 +221,7 @@ export function useSync(p) {
     persist({ base: draft.current?.base || version.current, state });
     return flush();
   }
+  const initial = useRef(p.initialAccess);
   const queued = useRef(false),
     loading = useRef(false),
     scope = useRef("");
@@ -224,9 +240,23 @@ export function useSync(p) {
     loading.current = true;
     const rev = revision.current;
     try {
-      const auth = await request({ action: "status" });
-      if (!auth.ok) throw Error();
-      const info = await auth.json();
+      let info = initial.current;
+      initial.current = null;
+      if (!info) {
+        const auth = await request({ action: "status" });
+        if (auth.status === 401 || auth.status === 403) {
+          grant(false);
+          authorized.current = false;
+          if (volatileDraft.current) {
+            status("Сохраните черновик перед повторным входом");
+            return;
+          }
+          if (window.DutyNative) window.DutyNative.clear();
+          return location.reload();
+        }
+        if (!auth.ok) throw Error();
+        info = await auth.json();
+      }
       const nextScope = JSON.stringify([info.status, info.role, info.memberId]);
       if (scope.current && scope.current !== nextScope) {
         // Drop stale role-specific data even when the schedule version has not changed.
@@ -258,7 +288,7 @@ export function useSync(p) {
       if (discard || version.current !== row.updated_at) {
         apply(row.state_json);
         version.current = row.updated_at;
-        storage.setItem("duty21Cached", "1");
+
         if (discard) {
           persist(null);
           mark(false);

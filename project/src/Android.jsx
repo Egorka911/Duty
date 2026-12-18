@@ -112,6 +112,16 @@ export function Device() {
       set(data.code || "");
       if (!data.code) say("Телефон отключён");
     } catch {
+      if (
+        a === "logout" &&
+        confirm(
+          "Сервер не подтвердил выход. Удалить вход на устройстве? При необходимости отзовите сессию через Telegram.",
+        )
+      ) {
+        bridge.clear();
+        location.reload();
+        return;
+      }
       say("Не удалось выполнить действие. Повтори попытку.");
     } finally {
       wait(false);

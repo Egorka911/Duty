@@ -6,7 +6,7 @@ export const countDay = (day, id) =>
   (day?.slots || []).filter((s) => s.memberId === id && !s.isPenalty).length;
 export function special(d, rules = {}) {
   if (rules.holidays?.includes(d)) return "holiday";
-  return [0, 6].includes(new Date(d + "T12:00").getDay())
+  return [0, 6].includes(new Date(d + "T12:00Z").getUTCDay())
     ? "weekend"
     : "weekday";
 }
@@ -27,7 +27,11 @@ export function restriction(map, d, m, title, rules = {}, penalty = false) {
   ) {
     for (const sign of [-1, 1]) {
       const day = map[addDaysISO(d, sign * i)];
-      if (i <= Math.max(rules.rest || 0, m.rest || 0) && countDay(day, m.id))
+      if (
+        !penalty &&
+        i <= Math.max(rules.rest || 0, m.rest || 0) &&
+        countDay(day, m.id)
+      )
         return "Минимальный отдых";
       if (!penalty && i <= rules.repeat && regular(day)) return "Повтор задачи";
     }

@@ -1,7 +1,7 @@
 import { clientConfig } from "./client.mjs";
-import { resolve } from "node:path";
+import { resolve, dirname } from "node:path";
 import { unlinkSync } from "node:fs";
-import { build } from "esbuild";
+import { build, transformSync } from "esbuild";
 import {
   readFileSync as read,
   writeFileSync as write,
@@ -9,7 +9,7 @@ import {
   copyFileSync,
 } from "node:fs";
 import { execFileSync } from "node:child_process";
-import { gunzipSync } from "node:zlib";
+import { gzipSync, gunzipSync } from "node:zlib";
 // Inline the worker and Russian LSTM data so even the offline APK never sends a photo.
 const engine = read(
   "node_modules/tesseract.js-core/tesseract-core-lstm.wasm.js",
@@ -49,6 +49,11 @@ if (!team) {
   ])
     copyFileSync("public/" + name, "dist/" + name);
 }
+// Android streams the bundled worker on first import. Keep file:// demo self-contained.
+write(
+  resolve(team ? dirname(process.argv[3]) : "android/assets", "ocr-4.js.gz"),
+  gzipSync(worker),
+);
 execFileSync(process.execPath, [
   "node_modules/tailwindcss/lib/cli.js",
   "-i",
@@ -95,13 +100,21 @@ for (const demo of team ? [false] : [false, true]) {
       .replace(/<script src=.*?<\/script>/, "");
   const html =
     header +
-    (team || demo ? ocr : "") +
+    (demo ? ocr : "") +
     "<style>" +
     read("theme.min.css", "utf8") +
-    read("src/glass.css", "utf8") +
+    transformSync(read("src/glass.css", "utf8"), {
+      loader: "css",
+      minify: true,
+    }).code +
     '</style></head><body><div id="root"></div><script>' +
     bundle.outputFiles[0].text.replaceAll("</script", "<\\/script") +
     "</script></body></html>";
+  if (demo)
+    write(
+      "android/assets/demo.html",
+      forAndroid(html.replace(ocr, ""), "https://example.invalid"),
+    );
   if (team) {
     write(
       process.argv[3],
@@ -120,7 +133,7 @@ function forAndroid(html, url) {
       /<link rel="manifest"[^]*?<title>/,
       '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; connect-src ' +
         url +
-        "; script-src 'unsafe-inline' 'wasm-unsafe-eval'; worker-src blob:; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; base-uri 'none'; form-action 'none'\"><title>",
+        "; script-src 'unsafe-inline' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; base-uri 'none'; form-action 'none'\"><title>",
     )
     .replace(/<script src=.*?<\/script>/, "");
 }
@@ -128,7 +141,7 @@ if (!team)
   write(
     "android/assets/index.html",
     forAndroid(
-      read("dist/index.html", "utf8").replace("</head>", () => ocr + "</head>"),
+      read("dist/index.html", "utf8"),
       web?.url || "https://example.invalid",
     ),
   );

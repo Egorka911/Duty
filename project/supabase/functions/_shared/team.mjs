@@ -184,7 +184,11 @@ export function respond(state, actor, input, today) {
       votes: {},
       now,
     };
-    hub.posts = [post, ...(hub.posts || [])];
+    const live = (hub.posts || []).filter(
+      (p) => !p.hidden && (!p.until || p.until >= today),
+    );
+    if (live.length >= 200) throw Error("Скройте старые объявления");
+    hub.posts = [post, ...live];
     summary = "Объявление опубликовано";
   } else if (["vote", "read", "hide", "pin"].includes(kind)) {
     const post = hub.posts?.find((p) => p.id === id);
@@ -232,13 +236,15 @@ export function respond(state, actor, input, today) {
       comment: input.comment ? clean(input.comment) : "",
       file: attachment(input.file),
     };
+    if (task.thread?.length >= 200)
+      throw Error("Достигнут предел записей поручения");
     task.thread = [...(task.thread || []), note];
     summary = stages[next] + " · " + task.title.slice(0, 60);
   } else if (kind === "ack") {
     check(
       me &&
-        (day?.slots?.some((s) => s.id === id && s.memberId === me.id) ||
-          (id === "battery" && day?.batteryDutyIds?.includes(me.id))),
+        (day?.slots?.some((s) => s.id === id && String(s.memberId) === who) ||
+          (id === "battery" && day?.batteryDutyIds?.map(String).includes(who))),
     );
     const list = (hub.acks ??= {});
     list[slotKey(date, id, who)] = { who, now };
@@ -252,13 +258,16 @@ export function respond(state, actor, input, today) {
         input.to >= today &&
         a &&
         b &&
-        a.memberId === me.id &&
+        String(a.memberId) === who &&
         b.memberId &&
-        b.memberId !== a.memberId &&
+        String(b.memberId) !== String(a.memberId) &&
         !a.isPenalty &&
         !b.isPenalty,
     );
-    const swaps = (hub.swaps ??= []);
+    const swaps = (hub.swaps = (hub.swaps || []).filter(
+      (s) => s.date >= today && s.to >= today,
+    ));
+    if (swaps.length >= 500) throw Error("Слишком много заявок");
     check(!swaps.some((x) => x.from === who && x.status === "pending"));
     swaps.unshift({
       id: key,
@@ -328,7 +337,17 @@ export function participantView(state, account) {
         id && state.hub?.portraits?.[id]
           ? { [id]: state.hub.portraits[id] }
           : {},
-      posts: posts.filter((p) => !p.hidden),
+      posts: posts
+        .filter((p) => !p.hidden)
+        .map((p) =>
+          ["leader", "deputy"].includes(account.duty_role)
+            ? p
+            : {
+                ...p,
+                readCount: p.reads.length,
+                reads: p.reads.filter((x) => x === id),
+              },
+        ),
       swaps: swaps.filter(
         (s) =>
           id &&
