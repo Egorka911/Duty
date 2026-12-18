@@ -1,4 +1,4 @@
-const cacheName = "duty-classic-2.2-motion";
+const cacheName = "duty-classic-2.2-android";
 const shell = [
   "./index.html",
   "./manifest.webmanifest",
