@@ -12,6 +12,7 @@ export async function actions({
   base,
 }: any) {
   if (account?.status !== "approved") return reply(403);
+  if (!input || typeof input !== "object") return reply(400);
   if (action === "bind") {
     if (!admin) return reply(403);
     if (
@@ -32,6 +33,7 @@ export async function actions({
       "PATCH",
       {
         member_id: input.memberId || null,
+        notify: false,
         duty_role: input.memberId ? input.role : "cadet",
       },
     );
@@ -76,6 +78,8 @@ export async function actions({
   } catch {
     return reply(400);
   }
+  if (input.file && JSON.stringify(result.schedules).length > 3000000)
+    return reply(413);
   const time = new Date(
     Math.max(Date.now(), Date.parse(base) + 1),
   ).toISOString();

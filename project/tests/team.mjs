@@ -72,3 +72,18 @@ for (const t of ["task/", "due/", "schedule"])
 console.log(
   "Team: visibility of actions, review, poll, exchange, reminders OK",
 );
+
+import { participantView } from "../supabase/functions/_shared/team.mjs";
+state.schedules[date].planner = [{ ...task, thread: [{ comment: "private" }] }];
+assert.equal(
+  participantView(state, { member_id: "b", duty_role: "cadet" }).schedules[date]
+    .planner[0].thread,
+  undefined,
+);
+assert.equal(
+  participantView(state, { member_id: "b", duty_role: "leader" }).schedules[
+    date
+  ].planner[0].thread.length,
+  1,
+);
+assert.equal(state.schedules[date].planner[0].thread.length, 1);

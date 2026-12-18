@@ -1,3 +1,4 @@
+import { Offline } from "./Offline";
 import { SignIn } from "./Android";
 import { Atmosphere, Mark } from "./MotionKit";
 import React, { useEffect, useState } from "react";
@@ -99,7 +100,7 @@ export function Gate({ children }) {
     "Проверь подключение и повтори попытку.",
   ];
   return (
-    <main className="accessGate">
+    <main className="accessGate light">
       <Atmosphere />
       <section role="status">
         <div className="gateIcon">
@@ -108,6 +109,7 @@ export function Gate({ children }) {
         <b>Duty · 3.0</b>
         <h1>{title}</h1>
         <p>{desc}</p>
+        {["error", "browser", "expired"].includes(state) && <Offline />}
         {state === "browser" || state === "expired" ? (
           <a href="https://example.invalid">Открыть Telegram</a>
         ) : (

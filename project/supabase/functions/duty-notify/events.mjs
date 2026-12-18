@@ -63,10 +63,12 @@ export function events(now, state, id, previous) {
             ...(v.batteryDutyIds || []).map((x) => [d, x]),
           ];
         });
-    if (JSON.stringify(plan(previous)) !== JSON.stringify(plan(state)))
+    const signature = JSON.stringify(plan(state));
+    if (JSON.stringify(plan(previous)) !== signature)
       result.push([
         "schedule",
         "Расписание изменилось. Проверьте обновления в Duty.",
+        signature,
       ]);
     for (const [d, day] of Object.entries(days)) {
       const before = tasks(previous.schedules[d]);

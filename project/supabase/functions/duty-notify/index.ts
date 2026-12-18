@@ -57,8 +57,20 @@ Deno.serve(async (req) => {
         id,
         recent ? previous?.snapshot : null,
       );
-      for (const [kind, text] of messages) {
-        const event_key = kind === "schedule" ? kind + "/" + current.id : kind;
+      for (const [kind, text, signature] of messages) {
+        const event_key =
+          kind === "schedule"
+            ? kind +
+              "/" +
+              Array.from(
+                new Uint8Array(
+                  await crypto.subtle.digest(
+                    "SHA-256",
+                    new TextEncoder().encode(signature),
+                  ),
+                ),
+              ).join(".")
+            : kind;
         const claim = await db("duty_delivery", "POST", {
           telegram_id: chat,
           event_key,

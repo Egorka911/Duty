@@ -145,7 +145,8 @@ function Editor({
                 ...common,
                 kind,
                 memberId: val("memberId"),
-                thread: task?.thread,
+                thread:
+                  task?.memberId === val("memberId") ? task.thread : undefined,
                 stage:
                   task?.memberId === val("memberId") ? task?.stage : "assigned",
                 done:

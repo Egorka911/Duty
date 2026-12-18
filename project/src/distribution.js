@@ -54,6 +54,7 @@ export function restriction(map, d, m, title, rules = {}, penalty = false) {
   if (rules.squads?.[title] && String(m.squad) !== rules.squads[title])
     return "Другое отделение";
   const regular = (day) =>
+    (title === "Наряд по батарее" && day?.batteryDutyIds?.includes(m.id)) ||
     day?.slots?.some(
       (s) => s.memberId === m.id && !s.isPenalty && s.title === title,
     );

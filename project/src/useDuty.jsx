@@ -402,7 +402,8 @@ export function useDuty() {
   useEffect(() => {
     if (DEMO)
       setDemoFull(
-        !localStorage.setItem("dutyHub", JSON.stringify(hub)) ||
+        !localStorage.setItem("bat_v12_members", JSON.stringify(members)) ||
+          !localStorage.setItem("dutyHub", JSON.stringify(hub)) ||
           !localStorage.setItem(
             "bat_v12_schedules",
             JSON.stringify(schedules),
@@ -1872,6 +1873,8 @@ export function useDuty() {
     submitting.current = true;
     try {
       const data = respond({ schedules, hub, members }, actor, input, todayISO);
+      if (input.file && JSON.stringify(data.schedules).length > 3000000)
+        throw Error("Недостаточно места для вложения");
       if (DEMO || isUserAdmin)
         return commit(data.summary, {
           schedules: data.schedules,

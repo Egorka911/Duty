@@ -16,7 +16,27 @@ export function lessons(day) {
 }
 export async function upload(f) {
   if (!f?.size) return;
-  if (f.size > 256 * 1024) throw Error("Файл больше 256 КБ");
+  if (
+    f.type.startsWith("image/") &&
+    f.size > 256 * 1024 &&
+    f.size <= 15 * 1024 * 1024
+  ) {
+    const bitmap = await createImageBitmap(f);
+    const canvas = document.createElement("canvas");
+    const ratio = Math.min(1, 1100 / Math.max(bitmap.width, bitmap.height));
+    canvas.width = Math.max(1, Math.round(bitmap.width * ratio));
+    canvas.height = Math.max(1, Math.round(bitmap.height * ratio));
+    canvas
+      .getContext("2d")
+      .drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    for (const quality of [0.84, 0.65, 0.45, 0.28]) {
+      const data = canvas.toDataURL("image/jpeg", quality);
+      if (data.length <= 350000)
+        return attachment({ name: f.name.slice(0, 120) + ".jpg", data });
+    }
+  }
+  if (f.size > 256 * 1024) throw Error("Файл больше 256 КБ после сжатия");
   const data = await new Promise((ok, no) => {
     const r = new FileReader();
     r.onload = () => ok(r.result);

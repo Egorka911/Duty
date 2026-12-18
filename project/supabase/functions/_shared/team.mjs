@@ -185,3 +185,45 @@ export function respond(state, actor, input, today) {
   } else check(false);
   return { schedules, hub, summary };
 }
+
+// Do not copy administrators' logs, personnel details or review files into the public board.
+export function participantView(state, account) {
+  const members = state.members.map(
+    ({ id, squad, fullName, status, absences }) => ({
+      id,
+      squad,
+      fullName,
+      status,
+      absences: (absences || []).map(({ from, to }) => ({ from, to })),
+    }),
+  );
+  const find = (id) => members.find((m) => String(m.id) === id);
+  const id = account.member_id,
+    me = find(id);
+  const schedules = structuredClone(state.schedules);
+  for (const day of Object.values(schedules))
+    for (const item of day.planner || []) {
+      if (
+        item.kind === "task" &&
+        item.memberId !== id &&
+        !canReview(account.duty_role, me, find(item.memberId))
+      )
+        delete item.thread;
+    }
+  const { rules, posts = [], swaps = [], acks = {} } = state.hub || {};
+  return {
+    members,
+    schedules,
+    taskTemplates: state.taskTemplates,
+    logs: [],
+    backups: [],
+    hub: {
+      rules,
+      posts: posts.filter((p) => !p.hidden),
+      swaps: swaps.filter((s) => id && (id === s.from || id === s.peer)),
+      acks: Object.fromEntries(
+        Object.entries(acks).filter(([, v]) => v.who === id),
+      ),
+    },
+  };
+}

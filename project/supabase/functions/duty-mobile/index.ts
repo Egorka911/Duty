@@ -1,3 +1,4 @@
+import { participantView } from "../_shared/team.mjs";
 import { actions } from "../_shared/actions.ts";
 import { identity } from "./auth.mjs";
 const room = "demo_room";
@@ -160,23 +161,7 @@ Deno.serve(async (req) => {
         "duty_sync?room_code=eq." + room + "&select=state_json,updated_at",
       );
       if (!row) return reply(404);
-      if (!admin) {
-        const { members, schedules, taskTemplates } = row.state_json;
-        row.state_json = {
-          hub: row.state_json.hub || {},
-          members: members.map((m: any) => ({
-            ...m,
-            absences: (m.absences || []).map(({ from, to }: any) => ({
-              from,
-              to,
-            })),
-          })),
-          schedules,
-          taskTemplates,
-          logs: [],
-          backups: [],
-        };
-      }
+      if (!admin) row.state_json = participantView(row.state_json, account);
       return reply(200, [row]);
     }
     if (!admin) return reply(403);

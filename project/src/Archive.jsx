@@ -169,7 +169,7 @@ export default function Archive(props) {
             Журнал ({logs.length})
           </h2>
           <div className="space-y-1.5 max-h-60 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
-            {logs.slice(0, 30).map((l) => (
+            {logs.map((l) => (
               <div key={l.id} className="pt-1.5 text-xs">
                 <div className="flex justify-between font-bold flex-wrap gap-1">
                   <span className="text-indigo-600 dark:text-indigo-400">

@@ -10,6 +10,7 @@ import { roles, slotKey } from "../supabase/functions/_shared/team.mjs";
 import { board } from "./planData";
 import { lessons, week } from "./Study";
 import { formatRuDate, addDaysISO } from "./dates";
+import { Offline } from "./Offline";
 import { access } from "./Access";
 const byId = (m, id) => m.members.find((p) => String(p.id) === id);
 const name = (m, id) => byId(m, id)?.fullName || "Администратор";
@@ -298,6 +299,7 @@ function Settings({ m, prefs, change }) {
           {m.profile?.notify ? "Отключить" : "Включить"} уведомления Telegram
         </button>
       )}
+      <Offline model={m} />
       {window.DutyNative?.lockEnabled && (
         <button
           onClick={() =>
@@ -335,11 +337,12 @@ export function Dashboard({ model: m }) {
       )
     : 0;
   const tasks = id ? board(m.schedules, id, "open") : [];
-  const duty =
-    id &&
-    Object.keys(m.schedules)
-      .sort()
-      .find((d) => d >= today && m.jobs(m.schedules[d], id).length);
+  const duties = id
+    ? Object.keys(m.schedules)
+        .sort()
+        .filter((d) => d >= today && m.jobs(m.schedules[d], id).length)
+        .slice(0, 2)
+    : [];
   const post = posts(m)[0];
   useEffect(() => {
     const t = setInterval(() => tick(new Date()), 15000);
@@ -432,31 +435,43 @@ export function Dashboard({ model: m }) {
             </span>
           </button>
         )}
-        {!prefs.duty && duty && (
-          <article>
-            <b>
-              {formatRuDate(duty)} · {m.jobs(m.schedules[duty], id).join(", ")}
-            </b>
-            {[
-              ...m.schedules[duty].slots
-                .filter((s) => String(s.memberId) === id)
-                .map((s) => s.id),
-              ...(m.schedules[duty].batteryDutyIds?.map(String).includes(id)
-                ? ["battery"]
-                : []),
-            ].map((slot) => (
-              <button
-                key={slot}
-                disabled={m.hub.acks?.[slotKey(duty, slot)]?.who === id}
-                onClick={() => m.act({ kind: "ack", date: duty, id: slot })}
-              >
-                {m.hub.acks?.[slotKey(duty, slot)]?.who === id
-                  ? "Ознакомлен"
-                  : "Подтвердить ознакомление"}
-              </button>
+        {!prefs.study && study.length > 0 && (
+          <details>
+            <summary>Все занятия · {study.length}</summary>
+            {study.map((l) => (
+              <p key={l.id}>
+                {l.start} – {l.end} · {l.title} · {l.place}
+              </p>
             ))}
-          </article>
+          </details>
         )}
+        {!prefs.duty &&
+          duties.map((duty) => (
+            <article key={duty}>
+              <b>
+                {formatRuDate(duty)} ·{" "}
+                {m.jobs(m.schedules[duty], id).join(", ")}
+              </b>
+              {[
+                ...m.schedules[duty].slots
+                  .filter((s) => String(s.memberId) === id)
+                  .map((s) => s.id),
+                ...(m.schedules[duty].batteryDutyIds?.map(String).includes(id)
+                  ? ["battery"]
+                  : []),
+              ].map((slot) => (
+                <button
+                  key={slot}
+                  disabled={m.hub.acks?.[slotKey(duty, slot)]?.who === id}
+                  onClick={() => m.act({ kind: "ack", date: duty, id: slot })}
+                >
+                  {m.hub.acks?.[slotKey(duty, slot)]?.who === id
+                    ? "Ознакомлен"
+                    : "Подтвердить ознакомление"}
+                </button>
+              ))}
+            </article>
+          ))}
         {!prefs.tasks && tasks.length > 0 && (
           <article>
             <strong>Мои поручения · {tasks.length}</strong>

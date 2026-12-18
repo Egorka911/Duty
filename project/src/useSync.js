@@ -166,7 +166,8 @@ export function useSync(p) {
     persist({ base: draft.current?.base || version.current, state });
     return flush();
   }
-  const loading = useRef(false);
+  const loading = useRef(false),
+    scope = useRef("");
   async function pullFromCloudNow(silent = false, discard = false) {
     if (DEMO) {
       setWaiting(false);
@@ -180,6 +181,13 @@ export function useSync(p) {
       const auth = await request({ action: "status" });
       if (!auth.ok) throw Error();
       const info = await auth.json();
+      const nextScope = JSON.stringify([info.status, info.role, info.memberId]);
+      if (scope.current && scope.current !== nextScope) {
+        // Drop stale role-specific data even when the schedule version has not changed.
+        location.reload();
+        return;
+      }
+      scope.current = nextScope;
       identify(info);
       const role = info.status;
       authorized.current = role === "owner";
