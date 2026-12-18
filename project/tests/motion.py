@@ -9,7 +9,8 @@ with sync_playwright() as pw:
  errors=[]
  p.on("pageerror",lambda e: errors.append(str(e)))
  p.set_default_timeout(6200)
- p.goto((ROOT/"Duty-Demo.html").as_uri())
+ p.route("**/*",lambda r:r.fulfill(path=ROOT/"Duty-Demo.html") if r.request.url=="https://example.invalid/demo" else r.abort())
+ p.goto("https://example.invalid/demo")
  p.locator(".launch").wait_for(state="detached")
  for width in [320,390,1366,390]:
   p.set_viewport_size(dict(width=width,height=844))

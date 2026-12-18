@@ -1,4 +1,11 @@
-import { ChevronLeft, ChevronRight, NotebookPen, ShieldCheck, UserRoundMinus } from "lucide-react";
+import { Warnings } from "./Learning";
+import {
+  ChevronLeft,
+  ChevronRight,
+  NotebookPen,
+  ShieldCheck,
+  UserRoundMinus,
+} from "lucide-react";
 import { PlanLink } from "./Planner";
 import React from "react";
 export default function Calendar(props) {
@@ -121,7 +128,9 @@ export default function Calendar(props) {
                       hasPlan && "Есть план",
                       hasBat && "Наряд",
                       hasAbsence && "Есть отсутствующие",
-                    ].filter(Boolean).join(", ")}
+                    ]
+                      .filter(Boolean)
+                      .join(", ")}
                     onClick={() => {
                       haptic("light");
                       setQuickViewDate(cell.iso);
@@ -375,7 +384,10 @@ export default function Calendar(props) {
                 )}
               </div>
 
-              {day.planner?.length > 0 && <PlanLink model={props} date={day.date} />}
+              <Warnings m={props} date={day.date} />
+              {day.planner?.length > 0 && (
+                <PlanLink model={props} date={day.date} />
+              )}
               {day.note && (
                 <div className="p-2 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 text-[11px] font-bold text-amber-900 dark:text-amber-200">
                   📝 {day.note}

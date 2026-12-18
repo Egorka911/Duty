@@ -1,3 +1,4 @@
+import "./smart";
 import "./team.mjs";
 import "./planner";
 import { addDaysISO } from "../src/dates";

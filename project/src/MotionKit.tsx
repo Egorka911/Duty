@@ -30,7 +30,7 @@ export function Splash() {
     if (reduce || !open) return;
     const move = setTimeout(() => {
       const mark = ref.current?.querySelector(".dutyMark"),
-        target = document.querySelector(".mast h1,.gateIcon");
+        target = document.querySelector(".mast .dutyMark,.gateIcon");
       if (!mark || !target || !mark.animate) return;
       const a = mark.getBoundingClientRect(),
         b = target.getBoundingClientRect();

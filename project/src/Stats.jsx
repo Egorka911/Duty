@@ -1,3 +1,4 @@
+import {Journal} from "./Cabinet";
 import { Count } from "./MotionKit";
 import { motion, useReducedMotion } from "motion/react";
 import { Team, Reports } from "./Reports";
@@ -41,6 +42,7 @@ export default function Stats(props) {
   } = props;
   return (
     <>
+      <Journal m={props}/>
       <Team model={props} />
       <Reports model={props} />
       <div className="p-3 space-y-3 fade-in">

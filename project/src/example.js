@@ -23,6 +23,8 @@ export function example(today, team) {
       end: "10:00",
       title: "Топографические карты",
       teacher: "А. В. Горин",
+      notes: "Масштаб карты и условные обозначения.",
+      homework: "Повторить обозначения рельефа.",
       place: "Аудитория 214",
     },
     {
@@ -44,6 +46,15 @@ export function example(today, team) {
     { id: "shoes", kind: "note", title: "В спортзал взять сменную обувь." },
   ];
   days[addDaysISO(today, 1)].planner = [
+    {
+      id: "algebra",
+      kind: "lesson",
+      start: "08:30",
+      end: "10:00",
+      title: "Высшая математика",
+      teacher: "И. С. Ларин",
+      place: "Аудитория 305",
+    },
     {
       id: "books",
       kind: "task",

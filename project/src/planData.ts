@@ -7,6 +7,7 @@ export type Lesson = {
   title: string;
   teacher: string;
   place: string;
+  notes?: string;
   homework?: string;
   cancelled?: boolean;
   file?: { data: string; name: string };

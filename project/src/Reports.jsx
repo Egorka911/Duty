@@ -20,8 +20,17 @@ export function RuleOptions({ model: m }) {
           const squads = Object.fromEntries(
             titles.map((t, i) => [t, f.get("s" + i)]),
           );
+          const hours = {};
+          for (const [i, t] of titles.entries()) {
+            const start = String(f.get("start" + i)),
+              end = String(f.get("end" + i));
+            if (!start && !end) continue;
+            if (!start || !end) return m.showToast("Проверьте время · " + t);
+            hours[t] = { start, end };
+          }
           const rules = {
             ...r,
+            hours,
             holidays,
             squads,
             rest: Number(f.get("rest")),
@@ -78,18 +87,42 @@ export function RuleOptions({ model: m }) {
             {d} ×
           </button>
         ))}
+        <small>
+          Часы смены можно оставить пустыми. Если окончание не позже начала,
+          смена заканчивается на следующий день.
+        </small>
         {titles.map((t, i) => (
-          <label key={t}>
-            {t}
-            <select name={"s" + i} defaultValue={r.squads?.[t] || ""}>
-              <option value="">Любое отделение</option>
-              {[...new Set(m.members.map((p) => p.squad))].map((s) => (
-                <option key={s} value={s}>
-                  {s} отделение
-                </option>
-              ))}
-            </select>
-          </label>
+          <fieldset key={t}>
+            <label>
+              {t}
+              <select name={"s" + i} defaultValue={r.squads?.[t] || ""}>
+                <option value="">Любое отделение</option>
+                {[...new Set(m.members.map((p) => p.squad))].map((s) => (
+                  <option key={s} value={s}>
+                    {s} отделение
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="pair">
+              <label>
+                Заступление
+                <input
+                  type="time"
+                  name={"start" + i}
+                  defaultValue={r.hours?.[t]?.start}
+                />
+              </label>
+              <label>
+                Окончание
+                <input
+                  type="time"
+                  name={"end" + i}
+                  defaultValue={r.hours?.[t]?.end}
+                />
+              </label>
+            </div>
+          </fieldset>
         ))}
         <button>Сохранить правила</button>
       </form>
@@ -151,7 +184,8 @@ export function Team({ model: m }) {
               ).map((d) => (
                 <p key={d}>
                   {d} · {m.jobs(m.schedules[d], id).join(", ")}
-                  {m.isUserAdmin && m.teamEnabled &&
+                  {m.isUserAdmin &&
+                    m.teamEnabled &&
                     [
                       ...m.schedules[d].slots
                         .filter((s) => s.memberId === p.id)

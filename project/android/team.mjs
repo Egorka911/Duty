@@ -1,3 +1,4 @@
+import { clientConfig } from "../client.mjs";
 import {
   readFileSync,
   writeFileSync,
@@ -13,14 +14,7 @@ import { tmpdir } from "node:os";
 
 // Only the existing public client configuration belongs in the Android bundle.
 const read = (file) => readFileSync(file, "utf8");
-const { url, key, room, bot } = JSON.parse(read(process.env.DUTY_CONFIG));
-if (
-  !/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url) ||
-  !/^https:\/\/t\.me\/[A-Za-z0-9_]+bot$/i.test(bot) ||
-  !/^[\w-]{1,64}$/.test(room) ||
-  !/^sb_publishable_[\w-]{20,}$/.test(key)
-)
-  throw Error("Invalid Android client configuration");
+const { url, key, room, bot } = clientConfig(process.env.DUTY_CONFIG);
 const manifest = read("android/team/AndroidManifest.xml");
 const version = manifest.match(/android:versionName="(\d+\.\d+\.\d+)"/)[1];
 const dir = mkdtempSync(resolve(tmpdir(), "duty-team-"));

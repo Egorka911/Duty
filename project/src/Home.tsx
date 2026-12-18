@@ -413,6 +413,11 @@ export function Home({ model: m }: { model: Model }) {
   return (
     <>
       {m.mode === "Обзор" && <Dashboard model={m} />}
+      {m.mode === "Обзор" && (
+        <div className="cap secondary">
+          <Balance model={m} />
+        </div>
+      )}
       <div className="segment">
         {["Обзор", "Неделя", "Мои дежурства"].map((label) => (
           <button

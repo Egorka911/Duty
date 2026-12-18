@@ -32,7 +32,7 @@ with sync_playwright() as pw:
    p.get_by_text("Войти",exact=True).tap()
    p.wait_for_timeout(2100)
   p.locator('.balance').wait_for()
-  assert not p.locator('.mast .dutyMark').count()
+  assert p.locator('.mast .dutyMark').count()==1
   p.locator('nav').get_by_text('Архив').tap()
   if native:p.get_by_text("Выйти на телефоне").wait_for()
   else:

@@ -10,7 +10,8 @@ with sync_playwright() as pw:
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.set_default_timeout(6000)
-    page.goto((Path(__file__).resolve().parents[1] / "Duty-Demo.html").as_uri())
+    page.route("**/*",lambda r:r.fulfill(path=Path(__file__).resolve().parents[1] / "Duty-Demo.html") if r.request.url=="https://example.invalid/demo" else r.abort())
+    page.goto("https://example.invalid/demo")
     page.locator(".planLink").first.click()
     label = page.get_by_label
     text = page.get_by_text

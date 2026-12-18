@@ -1,3 +1,3 @@
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
- android:minWidth="190dp" android:minHeight="80dp" android:updatePeriodMillis="1800000"
+ android:minWidth="260dp" android:minHeight="155dp" android:minResizeWidth="210dp" android:minResizeHeight="130dp" android:updatePeriodMillis="1800000"
  android:initialLayout="@layout/day_widget" android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen"/>

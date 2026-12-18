@@ -16,11 +16,7 @@ export function lessons(day) {
 }
 export async function upload(f) {
   if (!f?.size) return;
-  if (
-    f.type.startsWith("image/") &&
-    f.size > 256 * 1024 &&
-    f.size <= 15 * 1024 * 1024
-  ) {
+  if (f.type.startsWith("image/") && f.size <= 15 * 1024 * 1024) {
     const bitmap = await createImageBitmap(f);
     const canvas = document.createElement("canvas");
     const ratio = Math.min(1, 1100 / Math.max(bitmap.width, bitmap.height));
@@ -73,6 +69,10 @@ export function LessonFields({ lesson }) {
           maxLength={700}
           defaultValue={lesson?.homework}
         />
+      </label>
+      <label>
+        Конспект
+        <textarea name="notes" maxLength={4000} defaultValue={lesson?.notes} />
       </label>
       <label>
         Цвет предмета
@@ -143,6 +143,14 @@ export function TaskFlow({ model: m, item, date }) {
           {stages[t.stage]}
           <small>{new Date(t.now).toLocaleString("ru-RU")}</small>
           <p>{t.comment}</p>
+          {t.file?.data?.startsWith("data:image/") && (
+            <img
+              className="proof"
+              loading="lazy"
+              src={t.file.data}
+              alt="Фотоотчёт"
+            />
+          )}
           <FileLink file={t.file} />
         </div>
       ))}
@@ -185,7 +193,7 @@ export function TaskFlow({ model: m, item, date }) {
             maxLength={800}
           />
           <label>
-            Фото или PDF до 256 КБ
+            Фотоотчёт или PDF до 256 КБ после сжатия
             <input
               name="proof"
               type="file"
