@@ -1,5 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ScanLine, LibraryBig, TriangleAlert } from "lucide-react";
+import {
+  CalendarPlus,
+  ScanLine,
+  LibraryBig,
+  TriangleAlert,
+} from "lucide-react";
 import { parseRows, importRows, scanPhoto } from "./scan";
 import { lessons, FileLink } from "./Study";
 import { formatRuDate, addDaysISO } from "./dates";
@@ -107,35 +112,6 @@ export function Scan({ m }) {
       wait(false);
     }
   }
-  function save(e) {
-    e.preventDefault();
-    try {
-      const values = new FormData(e.currentTarget);
-      const ready = rows.map(({ item }, i) => {
-        const get = (k) => String(values.get(i + k)).trim();
-        return {
-          date: get("date"),
-          item: {
-            ...item,
-            title: get("title"),
-            teacher: get("teacher"),
-            place: get("place"),
-            start: get("start"),
-            end: get("end"),
-          },
-        };
-      });
-      const schedules = importRows(m.schedules, m.members, ready);
-      if (m.commit("Занятия добавлены · " + rows.length, { schedules }, true)) {
-        m.setPlanDate(ready[0].date);
-        edit([]);
-        setText("");
-        fail("");
-      }
-    } catch (e) {
-      fail(e.message);
-    }
-  }
   return (
     <details className="glass suite">
       <summary>
@@ -170,66 +146,172 @@ export function Scan({ m }) {
             Разобрать строки
           </button>
           {rows.length > 0 && (
-            <form onSubmit={save}>
-              <p>
-                Сверьте с оригиналом. Строк без интервала времени в списке нет.
-              </p>
-              {rows.map(({ date, item }, i) => (
-                <article key={item.id}>
-                  <div className="line">
-                    <b>Занятие {i + 1}</b>
-                    <button
-                      type="button"
-                      onClick={() => edit(rows.filter((r) => r.item !== item))}
-                    >
-                      Убрать
-                    </button>
-                  </div>
-                  <label>
-                    Дата
-                    <input
-                      type="date"
-                      name={i + "date"}
-                      defaultValue={date}
-                      required
-                    />
-                  </label>
-                  <div className="pair">
-                    {["start", "end"].map((k) => (
-                      <label key={k}>
-                        {k === "start" ? "С" : "До"}
-                        <input
-                          name={i + k}
-                          type="time"
-                          required
-                          defaultValue={item[k]}
-                        />
-                      </label>
-                    ))}
-                  </div>
-                  {Object.entries({
-                    title: "Предмет",
-                    teacher: "Преподаватель",
-                    place: "Аудитория",
-                  }).map(([k, label]) => (
-                    <label key={k}>
-                      {label}
-                      <input
-                        required
-                        maxLength={200}
-                        name={i + k}
-                        defaultValue={item[k]}
-                      />
-                    </label>
-                  ))}
-                </article>
-              ))}
-              <button>Подтвердить и добавить · {rows.length}</button>
-            </form>
+            <LessonBatch
+              m={m}
+              rows={rows}
+              edit={edit}
+              finish={() => {
+                edit([]);
+                setText("");
+              }}
+            />
           )}
         </>
       )}
       {error && <p role="alert">{error}</p>}
     </details>
+  );
+}
+
+function blankLesson(date) {
+  return {
+    date,
+    item: {
+      id: crypto.randomUUID(),
+      kind: "lesson",
+      start: "",
+      end: "",
+      title: "",
+      teacher: "",
+      place: "",
+    },
+  };
+}
+
+export function ManualSchedule({ m }) {
+  const [rows, edit] = useState([]);
+  const details = useRef(null);
+  return (
+    <details
+      className="glass suite manualSchedule"
+      ref={details}
+      onToggle={(e) => {
+        if (e.currentTarget.open && !rows.length)
+          edit([blankLesson(m.planDate)]);
+      }}
+    >
+      <summary>
+        <CalendarPlus />
+        Добавить расписание вручную
+      </summary>
+      {rows.length > 0 && (
+        <LessonBatch
+          m={m}
+          manual
+          rows={rows}
+          edit={edit}
+          finish={() => {
+            edit([]);
+            details.current.open = false;
+          }}
+        />
+      )}
+    </details>
+  );
+}
+
+function LessonBatch({ m, rows, edit, finish, manual = false }) {
+  const [error, fail] = useState("");
+  function save(e) {
+    e.preventDefault();
+    try {
+      const values = new FormData(e.currentTarget);
+      const ready = rows.map(({ item }, i) => {
+        const get = (k) => String(values.get(i + k)).trim();
+        return {
+          date: get("date"),
+          item: {
+            ...item,
+            title: get("title"),
+            teacher: get("teacher"),
+            place: get("place"),
+            start: get("start"),
+            end: get("end"),
+          },
+        };
+      });
+      const schedules = importRows(m.schedules, m.members, ready);
+      if (m.commit("Занятия добавлены · " + rows.length, { schedules }, true)) {
+        m.setPlanDate(ready[0].date);
+        finish();
+        fail("");
+      }
+    } catch (e) {
+      fail(e.message);
+    }
+  }
+  return (
+    <form onSubmit={save}>
+      {!manual && (
+        <p>Сверьте с оригиналом. Строк без интервала времени в списке нет.</p>
+      )}
+      {rows.map(({ date, item }, i) => (
+        <article key={item.id}>
+          <div className="line">
+            <b>Занятие {i + 1}</b>
+            {(rows.length > 1 || !manual) && (
+              <button
+                type="button"
+                onClick={() => edit(rows.filter((r) => r.item !== item))}
+              >
+                Убрать
+              </button>
+            )}
+          </div>
+          <label>
+            Дата
+            <input type="date" name={i + "date"} defaultValue={date} required />
+          </label>
+          <div className="pair">
+            {["start", "end"].map((k) => (
+              <label key={k}>
+                {k === "start" ? "С" : "До"}
+                <input
+                  name={i + k}
+                  type="time"
+                  required
+                  defaultValue={item[k]}
+                />
+              </label>
+            ))}
+          </div>
+          {Object.entries({
+            title: "Предмет",
+            teacher: "Преподаватель",
+            place: "Аудитория",
+          }).map(([k, label]) => (
+            <label key={k}>
+              {label}
+              <input
+                required
+                maxLength={200}
+                name={i + k}
+                defaultValue={item[k]}
+              />
+            </label>
+          ))}
+        </article>
+      ))}
+      {manual && (
+        <button
+          type="button"
+          onClick={(e) => {
+            const data = new FormData(e.currentTarget.form);
+            const date = String(
+              data.get(rows.length - 1 + "date") || m.planDate,
+            );
+            edit([...rows, blankLesson(date)]);
+            fail("");
+          }}
+        >
+          + Ещё занятие
+        </button>
+      )}
+      {error && <p role="alert">{error}</p>}
+      <button>
+        {manual ? "Сохранить расписание" : "Подтвердить и добавить"} ·{" "}
+        {rows.length}
+      </button>
+    </form>
   );
 }
