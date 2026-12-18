@@ -73,8 +73,8 @@ function setup(c: HTMLCanvasElement) {
   gl.linkProgram(program);
   if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
   gl.useProgram(program);
-  const A = 88,
-    B = 40,
+  const A = 48,
+    B = 24,
     coords = [],
     indices = [];
   for (let a = 0; a <= A; a++)
@@ -85,6 +85,13 @@ function setup(c: HTMLCanvasElement) {
           j = i + B + 1;
         indices.push(i, j, i + 1, i + 1, j, j + 1);
       }
+    }
+  const ringCount = indices.length;
+  for (let a = 0; a < A; a += 3)
+    for (let b = 0; b < B; b += 2) {
+      const l = a * (B + 1) + b,
+        r = l + 3 * (B + 1);
+      indices.push(l, r, l + 2, l + 2, r, r + 2);
     }
   const v = gl.createBuffer(),
     i = gl.createBuffer();
@@ -108,7 +115,12 @@ function setup(c: HTMLCanvasElement) {
       gl.uniform3f(camera, x, y, t);
       for (let j = 0; j < 4; j++) {
         gl.uniform1f(piece, j);
-        gl.drawElements(gl.TRIANGLES, indices.length, gl.UNSIGNED_SHORT, 0);
+        gl.drawElements(
+          gl.TRIANGLES,
+          j < 2 ? ringCount : indices.length - ringCount,
+          gl.UNSIGNED_SHORT,
+          j < 2 ? 0 : ringCount * 2,
+        );
       }
     },
     dispose() {

@@ -28,12 +28,15 @@ export async function actions({
       !row.state_json.members.some((m: any) => String(m.id) === input.memberId)
     )
       return reply(400);
+    const [existing] = await db(
+      acl + "?select=member_id&telegram_id=eq." + input.target,
+    );
     const changed = await db(
       acl + "?status=eq.approved&telegram_id=eq." + input.target,
       "PATCH",
       {
         member_id: input.memberId || null,
-        notify: false,
+        ...(existing?.member_id === input.memberId ? {} : { notify: false }),
         duty_role: input.memberId ? input.role : "cadet",
       },
     );

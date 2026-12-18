@@ -50,7 +50,9 @@ function load(file) {
   assert.equal(await actions(ctx), 409);
   assert.equal(row.state_json.schedules[day].planner[0].stage, "active");
   let handle,
-    calls = 0;
+    calls = 0,
+    blocked = false,
+    disabled = false;
   const claims = new Set();
   global.Deno = {
     env: {
@@ -61,8 +63,13 @@ function load(file) {
   global.fetch = async (url, opts) => {
     if (url.includes("telegram.org")) {
       calls++;
+      if (blocked) return Response.json({ ok: false }, { status: 403 });
       assert.equal(JSON.parse(opts.body).chat_id, "2");
       return Response.json({ ok: true });
+    }
+    if (url.includes("duty_access") && opts.method === "PATCH") {
+      if (JSON.parse(opts.body).notify === false) disabled = true;
+      return Response.json([]);
     }
     if (url.includes("duty_access"))
       return Response.json([{ telegram_id: 2, member_id: "a" }]);
@@ -72,7 +79,7 @@ function load(file) {
       claims.add(id);
       return Response.json([{}]);
     }
-    if (url.includes("created_at=lt."))
+    if (url.includes("id=lt."))
       return Response.json([{ snapshot: { schedules: {} } }]);
     return Response.json([
       { id: 3, created_at: new Date().toISOString(), snapshot: row.state_json },
@@ -92,6 +99,11 @@ function load(file) {
   const before = calls;
   assert.equal((await invoke("fixture")).status, 200);
   assert.equal(calls, before);
+  claims.clear();
+  blocked = true;
+  await invoke("fixture");
+  assert.ok(disabled);
+  assert.equal(calls, before + 1);
   console.log(
     "Server: scoped changes, stale versions, private scheduler and Telegram deduplication OK",
   );

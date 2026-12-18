@@ -1,6 +1,49 @@
 import { PlanLink } from "./Planner";
 import { Moves, Count } from "./MotionKit";
 import React from "react";
+function dialog(label, close) {
+  return {
+    role: "dialog",
+    "aria-label": label,
+    "aria-modal": true,
+    tabIndex: -1,
+    ref: (node) => {
+      if (
+        node &&
+        !node.contains(document.activeElement) &&
+        !node.dataset.focused
+      ) {
+        node.dataset.focused = "yes";
+        node.focus();
+      }
+    },
+    onClick: (e) => {
+      if (e.target === e.currentTarget) close();
+    },
+    onKeyDown: (e) => {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        close();
+      }
+      if (e.key !== "Tab") return;
+      const controls = [
+        ...e.currentTarget.querySelectorAll(
+          "button,input,select,textarea,a[href]",
+        ),
+      ].filter((x) => !x.disabled && x.getClientRects().length);
+      const first = controls[0],
+        last = controls.at(-1);
+      if (
+        first &&
+        ((e.shiftKey && [first, e.currentTarget].includes(e.target)) ||
+          (!e.shiftKey && e.target === last))
+      ) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      }
+    },
+  };
+}
 export default function Dialogs(props) {
   const {
     SQUAD_BADGE,
@@ -240,7 +283,10 @@ export default function Dialogs(props) {
       )}
       {/* ПОИСК */}
       {searchOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-start justify-center p-4 pt-16 modal-enter">
+        <div
+          {...dialog("Поиск", () => setSearchOpen(false))}
+          className="fixed inset-0 z-50 bg-black/60 flex items-start justify-center p-4 pt-16 modal-enter"
+        >
           <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-sm w-full p-4 space-y-3 border dark:border-slate-800 shadow-2xl">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-extrabold">
@@ -316,7 +362,10 @@ export default function Dialogs(props) {
       )}
       {/* МОДАЛКА ЗАМЕТКИ */}
       {noteModalDate && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-end justify-center">
+        <div
+          {...dialog("Заметка", () => setNoteModalDate(null))}
+          className="fixed inset-0 z-50 bg-black/50 flex items-end justify-center"
+        >
           <div className="bg-white dark:bg-slate-900 w-full max-w-md rounded-t-3xl p-4 space-y-3 modal-enter">
             <div className="flex items-center justify-between border-b dark:border-slate-800 pb-2">
               <div className="text-sm font-extrabold">
@@ -360,7 +409,10 @@ export default function Dialogs(props) {
       )}
       {/* МОДАЛКА КОПИРОВАНИЯ */}
       {copyModalDate && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-end justify-center">
+        <div
+          {...dialog("Копирование", () => setCopyModalDate(null))}
+          className="fixed inset-0 z-50 bg-black/50 flex items-end justify-center"
+        >
           <div className="bg-white dark:bg-slate-900 w-full max-w-md rounded-t-3xl p-4 space-y-3 modal-enter">
             <div className="flex items-center justify-between border-b dark:border-slate-800 pb-2">
               <div className="text-sm font-extrabold">
@@ -429,7 +481,10 @@ export default function Dialogs(props) {
       )}
       {/* МОДАЛКА ОТСУТСТВИЯ */}
       {absenceModalMember && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-end justify-center">
+        <div
+          {...dialog("Отсутствие", () => setAbsenceModalMember(null))}
+          className="fixed inset-0 z-50 bg-black/50 flex items-end justify-center"
+        >
           <div className="bg-white dark:bg-slate-900 w-full max-w-md rounded-t-3xl p-4 space-y-3 modal-enter">
             <div className="flex items-center justify-between border-b dark:border-slate-800 pb-2">
               <div className="text-sm font-extrabold">
@@ -503,7 +558,10 @@ export default function Dialogs(props) {
       )}
       {/* МОДАЛКА ПЕРЕСЧЕТА ДИАПАЗОНА */}
       {recalcModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 modal-enter">
+        <div
+          {...dialog("Пересчёт", () => setRecalcModalOpen(false))}
+          className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 modal-enter"
+        >
           <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-sm w-full p-5 space-y-3 border dark:border-slate-800 shadow-2xl">
             <h3 className="text-base font-extrabold">
               <svg
@@ -580,7 +638,10 @@ export default function Dialogs(props) {
         </div>
       )}
       {recalcConfirm && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 modal-enter">
+        <div
+          {...dialog("Подтвердить расчёт", () => setRecalcConfirm(null))}
+          className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 modal-enter"
+        >
           <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-sm w-full p-5 space-y-3 border dark:border-slate-800 shadow-2xl">
             <h3 className="font-bold">Проверить настройки</h3>
             <p className="text-xs text-slate-600 dark:text-slate-300">
@@ -618,7 +679,10 @@ export default function Dialogs(props) {
       )}
       {/* ГЛОБАЛЬНЫЙ ДИАЛОГ ПОДТВЕРЖДЕНИЯ С КАСКАДОМ */}
       {confirmDialog && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 modal-enter">
+        <div
+          {...dialog("Подтверждение", () => setConfirmDialog(null))}
+          className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 modal-enter"
+        >
           <div className="bg-white dark:bg-slate-900 rounded-3xl max-w-sm w-full p-5 space-y-4 border dark:border-slate-800 shadow-2xl">
             <h3 className="text-base font-extrabold">{confirmDialog.title}</h3>
             <p className="text-xs text-slate-600 dark:text-slate-300 whitespace-pre-wrap leading-relaxed">
@@ -654,7 +718,10 @@ export default function Dialogs(props) {
       )}
       {/* БАТАРЕЯ */}
       {isUserAdmin && batteryModalDate && (
-        <div className="fixed inset-0 z-40 bg-black/50 flex items-end justify-center">
+        <div
+          {...dialog("Наряд по батарее", () => setBatteryModalDate(null))}
+          className="fixed inset-0 z-40 bg-black/50 flex items-end justify-center"
+        >
           <div className="bg-white dark:bg-slate-900 w-full max-w-md rounded-t-3xl p-4 space-y-3 max-h-[82vh] flex flex-col modal-enter">
             <div className="flex items-center justify-between border-b dark:border-slate-800 pb-2">
               <div className="text-sm font-extrabold">
@@ -714,7 +781,10 @@ export default function Dialogs(props) {
       )}
       {/* НАЗНАЧЕНИЕ */}
       {isUserAdmin && modalSlot && (
-        <div className="fixed inset-0 z-40 bg-black/50 flex items-end justify-center">
+        <div
+          {...dialog("Назначение", () => setModalSlot(null))}
+          className="fixed inset-0 z-40 bg-black/50 flex items-end justify-center"
+        >
           <div className="bg-white dark:bg-slate-900 w-full max-w-md rounded-t-3xl p-4 space-y-3 max-h-[85vh] flex flex-col modal-enter">
             <div className="flex items-center justify-between border-b dark:border-slate-800 pb-2">
               <div className="text-sm font-extrabold">
@@ -865,7 +935,10 @@ export default function Dialogs(props) {
       )}
       {/* ДОБАВЛЕНИЕ СЛОТА */}
       {isUserAdmin && addSlotDate && (
-        <div className="fixed inset-0 z-40 bg-black/50 flex items-end justify-center">
+        <div
+          {...dialog("Новая задача", () => setAddSlotDate(null))}
+          className="fixed inset-0 z-40 bg-black/50 flex items-end justify-center"
+        >
           <form
             onSubmit={handleAddCustomSlotToDay}
             className="bg-white dark:bg-slate-900 w-full max-w-md rounded-t-3xl p-4 space-y-3 modal-enter"

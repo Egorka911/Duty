@@ -1,4 +1,4 @@
-import { Library, Scan, Warnings } from "./Learning";
+import { Library, ManualSchedule, Scan, Warnings } from "./Learning";
 import { TaskFlow, StudyWeek, LessonFields, FileLink, upload } from "./Study";
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -486,6 +486,7 @@ export function Planner({ model: m }: Props) {
         </section>
       ) : (
         <>
+          {canEdit && <ManualSchedule m={m} />}
           <StudyWeek model={m} />
           <Library m={m} />
           {canEdit && <Scan m={m} />}

@@ -27,7 +27,11 @@ export function restriction(map, d, m, title, rules = {}, penalty = false) {
   ) {
     for (const sign of [-1, 1]) {
       const day = map[addDaysISO(d, sign * i)];
-      if (i <= Math.max(rules.rest || 0, m.rest || 0) && countDay(day, m.id))
+      if (
+        !penalty &&
+        i <= Math.max(rules.rest || 0, m.rest || 0) &&
+        countDay(day, m.id)
+      )
         return "Минимальный отдых";
       if (!penalty && i <= rules.repeat && regular(day)) return "Повтор задачи";
     }

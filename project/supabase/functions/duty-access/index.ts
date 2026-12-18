@@ -23,7 +23,7 @@ async function db(path: string, method = "GET", body?: unknown) {
 }
 Deno.serve(async (req) => {
   const headers = {
-    "Access-Control-Allow-Origin": "https://egorka911.github.io",
+    "Access-Control-Allow-Origin": (Deno.env.get("DUTY_ORIGIN")||"https://egorka911.github.io"),
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     "Access-Control-Allow-Headers": "apikey, content-type, authorization",
     "Cache-Control": "no-store",

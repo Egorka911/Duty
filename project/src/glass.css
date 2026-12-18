@@ -653,3 +653,10 @@
   color: var(--late);
   margin-top: 8px;
 }
+[data-theme="Tactical"] :is(.bg-white,.bg-slate-50),
+[data-theme="AMOLED"] :is(.bg-white,.dark\:bg-slate-900,.dark\:bg-slate-800) {
+ background:var(--bg); color:var(--ink);border-color:var(--line)
+}
+:is([data-theme="Tactical"],[data-theme="AMOLED"]) :is(.text-indigo-600,.text-indigo-700,.text-slate-500){color:var(--blue)}
+:is([data-theme="Tactical"],[data-theme="AMOLED"]) .bg-indigo-600,
+.suite form fieldset button[value]:first-of-type,.suite form fieldset button:is([value="active"],[value="review"],[value="done"]):not(:nth-child(3)) {background:var(--shade);color:white}

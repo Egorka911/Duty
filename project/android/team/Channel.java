@@ -37,6 +37,10 @@ public final class Channel {
             else app.message("Установка не разрешена. Обновление отложено.");
             return;
         }
+        File staged=ApkProvider.file(app);
+        if(staged.exists()&&!running)try{
+            if(code(app.getPackageManager().getPackageInfo(app.getPackageName(),0))>=preferences.getLong("stagedVersion",Long.MAX_VALUE))staged.delete();
+        }catch(PackageManager.NameNotFoundException ignored){}
         long now=System.currentTimeMillis();
         long age=now-preferences.getLong("checked",0);
         long retry=now-preferences.getLong("attempt",0);
@@ -161,7 +165,7 @@ public final class Channel {
     @SuppressWarnings("deprecation")
     private static byte[] signer(PackageInfo p) {
         android.content.pm.Signature[] signatures=Build.VERSION.SDK_INT>=28 ?
-            p.signingInfo.getApkContentsSigners() : p.signatures;
+            (p.signingInfo==null?null:p.signingInfo.getApkContentsSigners()) : p.signatures;
         return signatures!=null && signatures.length==1 ? signatures[0].toByteArray() : null;
     }
     @SuppressWarnings("deprecation")
@@ -169,13 +173,14 @@ public final class Channel {
         return Build.VERSION.SDK_INT>=28 ? p.getLongVersionCode() : p.versionCode;
     }
     @SuppressWarnings("deprecation")
-    private void verify(File file,String version) throws Exception {
+    private long verify(File file,String version) throws Exception {
         PackageManager pm=app.getPackageManager();
         int flags=Build.VERSION.SDK_INT>=28 ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES;
         PackageInfo apk=pm.getPackageArchiveInfo(file.getAbsolutePath(),flags);
         PackageInfo own=pm.getPackageInfo(app.getPackageName(),flags);
         if (apk==null || !ReleasePolicy.upgrade(apk.packageName,own.packageName,apk.versionName,
             version,code(apk),code(own),signer(apk),signer(own))) throw new IOException("Not a Team upgrade");
+        return code(apk);
     }
     private void download(JSONObject asset,String version) {
         if (running) return;
@@ -186,8 +191,9 @@ public final class Channel {
             try {
                 tmp=File.createTempFile("update-",".apk",app.getCacheDir());
                 fetch(asset,tmp);
-                verify(tmp,version);
+                long targetCode=verify(tmp,version);
                 if (!tmp.renameTo(ApkProvider.file(app))) throw new IOException();
+                preferences.edit().putLong("stagedVersion",targetCode).apply();
                 app.runOnUiThread(() -> {
                     running=false;
                     if (!visible()) return;

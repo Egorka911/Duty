@@ -11,4 +11,4 @@
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();window.installEvent=e;window.dispatchEvent(new Event('installchange'))});
 window.addEventListener('appinstalled',()=>{window.installEvent=null;window.dispatchEvent(new Event('installchange'))});
 if('serviceWorker'in navigator && window.isSecureContext) navigator.serviceWorker.register('./sw.js').catch(()=>{});
-</script><title>Контроль взвода · 4.0.0</title><script src="https://telegram.org/js/telegram-web-app.js"></script>
+</script><title>Контроль взвода · 4.0.2</title><script src="https://telegram.org/js/telegram-web-app.js"></script>
