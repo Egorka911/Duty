@@ -116,6 +116,21 @@ global.fetch = async (url, opts) => {
   assert.deepEqual(remote.state_json.schedules.today.planner, planner);
   assert.deepEqual(p.schedules.today.planner, planner);
   assert.ok(!p.pendingSync);
+  // Commit succeeds, but the reply is lost. A retry must not need manual recovery.
+  const normal = global.fetch;
+  global.fetch = async (...args) => {
+    await normal(...args);
+    remote.updated_at = "lost";
+    throw Error("disconnected");
+  };
+  await view().pushToCloudNow({ schedules: next });
+  assert.ok(p.pendingSync);
+  global.fetch = normal;
+  remote.state_json = Object.fromEntries(
+    Object.entries(remote.state_json).reverse(),
+  );
+  await view().pullFromCloudNow();
+  assert.ok(!view().conflict && !p.pendingSync);
   remote.updated_at = "other";
   await view().pushToCloudNow({ schedules: {} });
   assert.ok(view().conflict);

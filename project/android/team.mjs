@@ -66,6 +66,21 @@ try {
     stdio: "inherit",
     env: { ...process.env, APK_NAME: "Duty-Team.apk" },
   });
+  // Public certificate of Duty Team 3.0.2. Never export the private key.
+  const certificate =
+    "ed312baf275a33efcca314aca62b83daf176420292e089fb74d9ab5e3517b944";
+  const report = execFileSync(
+    resolve(process.env.TOOLS, "apksigner"),
+    ["verify", "--print-certs", dir + "/out/Duty-Team.apk"],
+    { encoding: "utf8" },
+  );
+  const signers = [
+    ...report.matchAll(
+      /^Signer #\d+ certificate SHA-256 digest: ([a-f0-9]+)$/gim,
+    ),
+  ];
+  if (signers.length !== 1 || signers[0][1].toLowerCase() !== certificate)
+    throw Error("Team certificate does not match the installed 3.0.2 release");
   mkdirSync("android/out", { recursive: true });
   copyFileSync(
     dir + "/out/Duty-Team.apk",

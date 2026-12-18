@@ -8,6 +8,21 @@ import {
 } from "./connection";
 import { storage } from "./storage";
 
+// A successful write can lose its HTTP response. JSONB can reorder object keys.
+function sameSnapshot(a, b) {
+  const canonical = (value) =>
+    JSON.stringify(value, (_, v) =>
+      v && typeof v === "object" && !Array.isArray(v)
+        ? Object.fromEntries(
+            Object.keys(v)
+              .sort()
+              .map((k) => [k, v[k]]),
+          )
+        : v,
+    );
+  return canonical(a) === canonical(b);
+}
+
 export function useSync(p) {
   const {
     members,
@@ -106,11 +121,19 @@ export function useSync(p) {
         const item = draft.current;
         status("Сохранение…");
         const result = await request(item);
+        let saved;
         if (result.status === 409) {
-          blocked.current = true;
-          mark(true);
-          status("График изменён на другом устройстве");
-          return false;
+          const check = await request({ action: "read" });
+          if (!check.ok) throw Error();
+          const [remote] = await check.json();
+          if (remote?.updated_at && sameSnapshot(item.state, remote.state_json))
+            saved = remote;
+          else {
+            blocked.current = true;
+            mark(true);
+            status("График изменён на другом устройстве");
+            return false;
+          }
         }
         if (result.status === 403) {
           grant(false);
@@ -118,8 +141,8 @@ export function useSync(p) {
           status("Заново откройте приложение в Telegram");
           return false;
         }
-        if (!result.ok) throw Error();
-        const saved = await result.json();
+        if (!saved && !result.ok) throw Error();
+        saved ??= await result.json();
         if (!saved.updated_at) throw Error();
         version.current = saved.updated_at;
         persist(
@@ -170,14 +193,21 @@ export function useSync(p) {
       logs,
       backups,
     };
-    for (const k of ["members", "taskTemplates", "schedules", "logs", "backups"])
+    for (const k of [
+      "members",
+      "taskTemplates",
+      "schedules",
+      "logs",
+      "backups",
+    ])
       if (overrides[k] != null) state[k] = overrides[k];
     // The legacy protocol does not understand team data. Preserve it verbatim.
     if (profile?.role) Object.assign(state, { hub: overrides.hub ?? p.hub });
     persist({ base: draft.current?.base || version.current, state });
     return flush();
   }
-  const loading = useRef(false),
+  const queued = useRef(false),
+    loading = useRef(false),
     scope = useRef("");
   async function pullFromCloudNow(silent = false, discard = false) {
     if (DEMO) {
@@ -185,7 +215,12 @@ export function useSync(p) {
       status("Демо · тестовые данные");
       return;
     }
-    if (loading.current || busy.current) return;
+    if (busy.current) return;
+    if (loading.current) {
+      // A team action can finish while an older background read is in flight.
+      if (!silent && !discard) queued.current = true;
+      return;
+    }
     loading.current = true;
     const rev = revision.current;
     try {
@@ -237,6 +272,10 @@ export function useSync(p) {
       status("Автономный режим");
     } finally {
       loading.current = false;
+      if (queued.current) {
+        queued.current = false;
+        void pullFromCloudNow(true);
+      }
       setWaiting(false);
     }
   }
