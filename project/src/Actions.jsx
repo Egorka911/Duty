@@ -51,6 +51,7 @@ export default function Actions(props) {
           <label>
             Моя фамилия
             <select
+              disabled={!!props.profile?.memberId}
               value={who}
               onChange={(e) => {
                 pick(e.target.value);

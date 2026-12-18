@@ -7,12 +7,18 @@ export type Lesson = {
   title: string;
   teacher: string;
   place: string;
+  homework?: string;
+  cancelled?: boolean;
+  file?: { data: string; name: string };
+  color?: string;
 };
 export type Task = {
   kind: "task";
   title: string;
   memberId: string;
   done: boolean;
+  stage?: string;
+  thread?: any[];
 };
 export type Entry = (Lesson | Task | { kind: "note"; title: string }) & {
   id: string;
@@ -50,6 +56,13 @@ export function board(schedules: Schedule, person: string, status: string) {
     );
 }
 
+function ordered(_, v) {
+  return v && typeof v === "object" && !Array.isArray(v)
+    ? Object.fromEntries(
+        Object.entries(v).sort(([a], [b]) => a.localeCompare(b)),
+      )
+    : v;
+}
 function validDate(date: string) {
   return /^[1-9]\d{3}-\d{2}-\d{2}$/.test(date) && addDaysISO(date, 0) === date;
 }
@@ -68,7 +81,7 @@ export function changeEntry(
     // JSON storage can reorder fields on the way back from the server.
     if (
       !current ||
-      Object.entries(item).some(([key, value]) => current[key] !== value)
+      JSON.stringify(current, ordered) !== JSON.stringify(item, ordered)
     )
       throw Error("Запись изменилась. Откройте её заново.");
     result[date] =

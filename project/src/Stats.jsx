@@ -1,5 +1,6 @@
 import { Count } from "./MotionKit";
 import { motion, useReducedMotion } from "motion/react";
+import { Team, Reports } from "./Reports";
 import React from "react";
 export default function Stats(props) {
   const reduced = useReducedMotion();
@@ -40,7 +41,8 @@ export default function Stats(props) {
   } = props;
   return (
     <>
-      {" "}
+      <Team model={props} />
+      <Reports model={props} />
       <div className="p-3 space-y-3 fade-in">
         <div className="bg-white dark:bg-slate-900 rounded-2xl p-3.5 border border-slate-200 dark:border-slate-800 shadow-xs space-y-2.5">
           <div className="flex items-center justify-between">

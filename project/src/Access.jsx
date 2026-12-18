@@ -42,7 +42,15 @@ export function Gate({ children }) {
     try {
       set((await access(action)).status);
     } catch (e) {
-      set(e.message === "401" ? "expired" : "error");
+      set((old) =>
+        e.message === "401"
+          ? "expired"
+          : e.message === "403"
+            ? "denied"
+            : ["owner", "approved"].includes(old)
+              ? old
+              : "error",
+      );
     } finally {
       wait(false);
     }
@@ -97,7 +105,7 @@ export function Gate({ children }) {
         <div className="gateIcon">
           {state === "pending" ? <Shield /> : <Mark />}
         </div>
-        <b>Duty · 2.2</b>
+        <b>Duty · 3.0</b>
         <h1>{title}</h1>
         <p>{desc}</p>
         {state === "browser" || state === "expired" ? (
@@ -118,7 +126,57 @@ export function Gate({ children }) {
     </main>
   );
 }
-export function Requests() {
+export function Binding({ model: m, user: r }) {
+  return (
+    <form
+      className="suite compact"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        const f = new FormData(e.currentTarget);
+        try {
+          await access("bind", {
+            input: {
+              target: String(r.telegram_id),
+              memberId: f.get("member"),
+              role: f.get("role"),
+            },
+          });
+          await m.pullFromCloudNow();
+          m.showToast("Привязка сохранена");
+        } catch {
+          m.showToast("Проверьте доступ и привязку курсанта");
+        }
+      }}
+    >
+      <select
+        name="member"
+        aria-label="Привязка к профилю"
+        defaultValue={r.member_id || ""}
+      >
+        <option value="">Без привязки</option>
+        {m.members.map((p) => (
+          <option key={p.id} value={p.id}>
+            {p.fullName}
+          </option>
+        ))}
+      </select>
+      {!r.is_editor && (
+        <select
+          aria-label="Полномочия"
+          name="role"
+          defaultValue={r.duty_role || "cadet"}
+        >
+          <option value="cadet">Курсант</option>
+          <option value="leader">Командир отделения</option>
+          <option value="deputy">Заместитель</option>
+        </select>
+      )}
+      {r.is_editor && <input type="hidden" name="role" value="cadet" />}
+      <button>Сохранить привязку</button>
+    </form>
+  );
+}
+export function Requests({ model }) {
   const [list, show] = useState([]),
     [error, fail] = useState(false),
     [busy, wait] = useState(false);
@@ -165,6 +223,7 @@ export function Requests() {
                 ? "Новая заявка"
                 : "Доступ закрыт"}
           </p>
+          {r.status === "approved" && <Binding model={model} user={r} />}
           {r.status !== "approved" && (
             <button
               disabled={busy}

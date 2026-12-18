@@ -1,3 +1,4 @@
+import "./team.mjs";
 import "./planner";
 import { addDaysISO } from "../src/dates";
 import { distribution, countDay } from "../src/distribution";
@@ -129,3 +130,27 @@ const unavailable = people
   .slice(0, 2)
   .map((m) => ({ ...m, status: "INACTIVE" }));
 assert.equal(generate(2, 1, 1, {}, unavailable)[start].slots[0].memberId, null);
+
+{
+  const people = [
+    { id: "one", squad: 1, excluded: ["B"], status: "ACTIVE" },
+    { id: "two", squad: 2, status: "ACTIVE" },
+  ];
+  const opts = {
+    rest: 1,
+    repeat: 3,
+    squads: { C: "2" },
+    balanceSpecial: true,
+    holidays: [d(0), d(7)],
+  };
+  const run = distribution(0, opts).candidates;
+  const prev = { [d(0)]: { slots: [task("two")] } };
+  const ids = (n, title) =>
+    run(prev, d(n), title, people, new Set()).map((m) => m.id);
+  assert.deepEqual(ids(1, "C"), []);
+  assert.deepEqual(ids(2, "A"), ["one"]);
+  assert.deepEqual(ids(2, "B"), ["two"]);
+  assert.deepEqual(ids(4, "C"), ["two"]);
+  assert.equal(ids(7, "A")[0], "one");
+  console.log("Rest, repeat, exclusions, squad and holidays OK");
+}

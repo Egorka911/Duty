@@ -42,7 +42,36 @@ export const validateSchedule = (scheduleMap, memberList) => {
 export const countDay = (day, id) =>
   Number(!!day?.batteryDutyIds?.includes(id)) +
   (day?.slots || []).filter((s) => s.memberId === id && !s.isPenalty).length;
-export function distribution(maxShiftsPerWeek = 0) {
+export function special(d, rules = {}) {
+  if (rules.holidays?.includes(d)) return "holiday";
+  return [0, 6].includes(new Date(d + "T12:00").getDay())
+    ? "weekend"
+    : "weekday";
+}
+export function restriction(map, d, m, title, rules = {}, penalty = false) {
+  if (!m) return "Нет курсанта";
+  if (m.excluded?.includes(title)) return "Ограничение курсанта";
+  if (rules.squads?.[title] && String(m.squad) !== rules.squads[title])
+    return "Другое отделение";
+  const regular = (day) =>
+    day?.slots?.some(
+      (s) => s.memberId === m.id && !s.isPenalty && s.title === title,
+    );
+  for (
+    let i = 1;
+    i <= Math.max(rules.rest || 0, m.rest || 0, rules.repeat || 0);
+    i++
+  ) {
+    for (const sign of [-1, 1]) {
+      const day = map[addDaysISO(d, sign * i)];
+      if (i <= Math.max(rules.rest || 0, m.rest || 0) && countDay(day, m.id))
+        return "Минимальный отдых";
+      if (!penalty && i <= rules.repeat && regular(day)) return "Повтор задачи";
+    }
+  }
+  return "";
+}
+export function distribution(maxShiftsPerWeek = 0, rules = {}, variant = 0) {
   const fixed = (s) => s.locked || s.isPenalty || (s.isManual && s.memberId);
   const regular = (day, id) =>
     day?.batteryDutyIds?.includes(id) ||
@@ -57,6 +86,7 @@ export function distribution(maxShiftsPerWeek = 0) {
     const entries = people.map((m, i) => ({
       m,
       i,
+      special: 0,
       total: 0,
       role: 0,
       credit: 0,
@@ -84,6 +114,12 @@ export function distribution(maxShiftsPerWeek = 0) {
         const n = countDay(day, e.m.id);
         if (n) {
           e.total += n;
+          if (
+            rules.balanceSpecial &&
+            special(date, rules) !== "weekday" &&
+            special(d, rules) === special(date, rules)
+          )
+            e.special += n;
           e.gap = back;
           e.role += (day.slots || []).filter(
             (s) => s.memberId === e.m.id && !s.isPenalty && s.title === title,
@@ -99,6 +135,7 @@ export function distribution(maxShiftsPerWeek = 0) {
         m.status !== "ACTIVE" ||
         inAbsence(m, date) ||
         busy.has(m.id) ||
+        restriction(map, date, m, title, rules, penalty) ||
         prev?.batteryDutyIds?.includes(m.id)
       )
         continue;
@@ -113,12 +150,14 @@ export function distribution(maxShiftsPerWeek = 0) {
       e.repeat = !penalty && !!regular(prev, m.id);
       e.next = !penalty && !!regular(next, m.id);
       e.adj = Number(e.repeat) + Number(e.next);
-      e.turn = (e.i - cursor + people.length) % people.length;
+      e.turn = (e.i - cursor + people.length * 3 - variant) % people.length;
       list.push(e);
     }
     list.sort(
       (a, b) =>
         a.adj - b.adj ||
+        a.special - b.special ||
+        (variant === 2 ? a.role - b.role : 0) ||
         a.score - b.score ||
         b.gap - a.gap ||
         a.role - b.role ||
@@ -130,13 +169,17 @@ export function distribution(maxShiftsPerWeek = 0) {
         ? "Единственный доступный кандидат"
         : e.adj !== other.adj
           ? "Меньше смежных смен"
-          : e.score !== other.score
-            ? "Меньше нагрузка"
-            : e.gap !== other.gap
-              ? "Больше отдых"
-              : e.role !== other.role
-                ? "Реже выполнял эту задачу"
-                : "Ротация при равенстве";
+          : e.special !== other.special
+            ? "Меньше смен в такие дни"
+            : variant === 2 && e.role !== other.role
+              ? "Реже выполнял эту задачу"
+              : e.score !== other.score
+                ? "Меньше нагрузка"
+                : e.gap !== other.gap
+                  ? "Больше отдых"
+                  : e.role !== other.role
+                    ? "Реже выполнял эту задачу"
+                    : "Ротация при равенстве";
       return {
         ...e.m,
         why:

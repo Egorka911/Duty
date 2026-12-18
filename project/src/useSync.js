@@ -24,6 +24,8 @@ export function useSync(p) {
   } = p;
   const key = "duty21." + ROOM_CODE + "." + currentTelegramId;
   const [isUserAdmin, grant] = useState(DEMO);
+  const [profile, identify] = useState(null);
+  const [volatile, setVolatile] = useState(false);
   const [conflict, mark] = useState(false);
   const draft = useRef(undefined),
     version = useRef(""),
@@ -58,6 +60,7 @@ export function useSync(p) {
     );
     revision.current++;
     setLastUndo(null);
+    p.setHub?.(st.hub || {});
     p.setMembers(st.members);
     p.setSchedules(next);
     if (Array.isArray(st.taskTemplates)) p.setTaskTemplates(st.taskTemplates);
@@ -89,7 +92,8 @@ export function useSync(p) {
     );
   function persist(item) {
     draft.current = item;
-    storage.setItem(key, JSON.stringify(item));
+    const ok = storage.setItem(key, JSON.stringify(item));
+    setVolatile(!ok && !!item);
     setPendingSync(!!item);
   }
   async function flush() {
@@ -127,7 +131,7 @@ export function useSync(p) {
       return true;
     } catch {
       setOffline(true);
-      status("Черновик на устройстве");
+      status("Ожидание сети");
       return false;
     } finally {
       busy.current = false;
@@ -139,14 +143,24 @@ export function useSync(p) {
     revision.current++;
     if (
       !overrides.undo &&
-      (overrides.members || overrides.taskTemplates || overrides.schedules)
+      (overrides.hub ||
+        overrides.members ||
+        overrides.taskTemplates ||
+        overrides.schedules)
     )
-      setLastUndo({ members, taskTemplates, schedules });
+      setLastUndo({ members, taskTemplates, schedules, hub: p.hub });
     if (DEMO) {
       status("Демо · сохранено локально");
       return true;
     }
-    const state = { members, taskTemplates, schedules, logs, backups };
+    const state = {
+      members,
+      taskTemplates,
+      schedules,
+      logs,
+      backups,
+      hub: p.hub,
+    };
     for (const k of Object.keys(state))
       if (overrides[k] != null) state[k] = overrides[k];
     persist({ base: draft.current?.base || version.current, state });
@@ -165,13 +179,19 @@ export function useSync(p) {
     try {
       const auth = await request({ action: "status" });
       if (!auth.ok) throw Error();
-      const role = (await auth.json()).status;
+      const info = await auth.json();
+      identify(info);
+      const role = info.status;
       authorized.current = role === "owner";
       if (!authorized.current && role !== "approved") return location.reload();
-      grant(authorized.current && !!draft.current?.base);
-      if (draft.current && !discard) {
-        if (authorized.current) await flush();
-        else status("Черновик ждёт входа в Telegram");
+      if (!authorized.current) grant(false);
+      else if (draft.current?.base) grant(true);
+      if (draft.current && !discard && authorized.current) {
+        if (!version.current) {
+          apply(draft.current.state);
+          version.current = draft.current.base;
+        }
+        await flush();
         return;
       }
       const r = await request({ action: "read" });
@@ -202,6 +222,15 @@ export function useSync(p) {
     }
   }
   function exportDraft() {
+    if (window.DutyNative?.download) {
+      const reader = new FileReader();
+      reader.onload = () =>
+        window.DutyNative.download("Duty-draft.json", reader.result);
+      reader.readAsDataURL(
+        new Blob([JSON.stringify(draft.current)], { type: "application/json" }),
+      );
+      return;
+    }
     const link = document.createElement("a");
     link.href = URL.createObjectURL(
       new Blob([JSON.stringify(draft.current)], { type: "application/json" }),
@@ -219,10 +248,6 @@ export function useSync(p) {
       return pullFromCloudNow(false, true);
   }
   useEffect(() => {
-    if (!DEMO && draft.current?.state) {
-      apply(draft.current.state);
-      setPendingSync(true);
-    }
     pullFromCloudNow();
     if (DEMO) return;
     const refresh = () => pullFromCloudNow(true);
@@ -242,6 +267,10 @@ export function useSync(p) {
     pushToCloudNow,
     pullFromCloudNow,
     isUserAdmin,
+    profile,
+    volatile,
+    version,
+    request,
     conflict,
     discardDraft,
     exportDraft,

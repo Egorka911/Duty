@@ -1,5 +1,6 @@
 import { Device } from "./Android";
-import { Requests } from "./Access";
+import { Binding, Requests } from "./Access";
+import { History } from "./Reports";
 import React from "react";
 export default function Archive(props) {
   const {
@@ -21,10 +22,22 @@ export default function Archive(props) {
   } = props;
   return (
     <>
-      {" "}
+      <History model={props} />
       <div className="p-3 space-y-3 fade-in">
         {!DEMO && <Device />}
-        {isUserAdmin && !DEMO && <Requests />}
+        {isUserAdmin && !DEMO && (
+          <>
+            <Binding
+              model={props}
+              user={{
+                telegram_id: currentTelegramId,
+                is_editor: true,
+                member_id: props.profile?.memberId,
+              }}
+            />
+            <Requests model={props} />
+          </>
+        )}
         <div className="bg-white dark:bg-slate-900 rounded-2xl p-3.5 border border-slate-200 dark:border-slate-800 space-y-2.5">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-extrabold">☁️ Синхронизация (60с)</h2>

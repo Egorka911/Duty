@@ -1,6 +1,8 @@
 const memory = {};
 const transient = (k) =>
-  DEMO ? false : /^bat_v(11|12)_(members|templates|schedules|logs|backups)$/.test(k);
+  DEMO
+    ? false
+    : /^bat_v(11|12)_(members|templates|schedules|logs|backups)$/.test(k);
 const prefix = DEMO ? "dutyExample2_" : "";
 /** @type {Record<string,any>} */
 export const storage = new Proxy(
@@ -15,10 +17,13 @@ export const storage = new Proxy(
     },
     setItem(k, v) {
       memory[k] = String(v);
-      if (transient(k)) return;
+      if (transient(k)) return true;
       try {
         window.localStorage.setItem(prefix + k, String(v));
-      } catch {}
+        return true;
+      } catch {
+        return false;
+      }
     },
   },
   {
