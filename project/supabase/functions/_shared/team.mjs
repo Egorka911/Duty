@@ -46,7 +46,17 @@ export function attachment(file) {
   );
   return { name: clean(file.name, 160), data: file.data };
 }
-export const slotKey = (date, id) => date + "/" + id;
+// Several people can share the same battery duty on one day.
+const slotKey = (date, id, who) =>
+  id === "battery" ? date + "/battery/" + who : date + "/" + id;
+export function acknowledged(acks, date, id, who) {
+  if (!who) return false;
+  return (
+    acks?.[slotKey(date, id, who)]?.who === who ||
+    // Keep the last acknowledgement saved by a 3.0.0 client.
+    (id === "battery" && acks?.[date + "/battery"]?.who === who)
+  );
+}
 export function respond(state, actor, input, today) {
   const { memberId, role } = actor,
     { kind, date, id } = input;
@@ -141,7 +151,7 @@ export function respond(state, actor, input, today) {
           (id === "battery" && day?.batteryDutyIds?.includes(me.id))),
     );
     const list = (hub.acks ??= {});
-    list[slotKey(date, id)] = { who, now };
+    list[slotKey(date, id, who)] = { who, now };
     summary = "Назначение подтверждено";
   } else if (kind === "swap") {
     const a = day?.slots?.find((s) => s.id === id),

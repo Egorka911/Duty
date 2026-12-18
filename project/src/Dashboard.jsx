@@ -6,7 +6,7 @@ import {
   Settings2,
   ArrowRightLeft,
 } from "lucide-react";
-import { roles, slotKey } from "../supabase/functions/_shared/team.mjs";
+import { roles, acknowledged } from "../supabase/functions/_shared/team.mjs";
 import { board } from "./planData";
 import { lessons, week } from "./Study";
 import { formatRuDate, addDaysISO } from "./dates";
@@ -462,10 +462,10 @@ export function Dashboard({ model: m }) {
               ].map((slot) => (
                 <button
                   key={slot}
-                  disabled={m.hub.acks?.[slotKey(duty, slot)]?.who === id}
+                  disabled={acknowledged(m.hub.acks, duty, slot, id)}
                   onClick={() => m.act({ kind: "ack", date: duty, id: slot })}
                 >
-                  {m.hub.acks?.[slotKey(duty, slot)]?.who === id
+                  {acknowledged(m.hub.acks, duty, slot, id)
                     ? "Ознакомлен"
                     : "Подтвердить ознакомление"}
                 </button>

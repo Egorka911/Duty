@@ -147,8 +147,15 @@ export function useSync(p) {
         overrides.members ||
         overrides.taskTemplates ||
         overrides.schedules)
-    )
-      setLastUndo({ members, taskTemplates, schedules, hub: p.hub });
+    ) {
+      // Before the first shared limit, each device could have a different default.
+      const firstLimit =
+        p.hub?.rules?.weekly == null && overrides.hub?.rules?.weekly != null;
+      const hub = firstLimit
+        ? { ...p.hub, rules: { ...p.hub?.rules, weekly: p.maxShiftsPerWeek } }
+        : p.hub;
+      setLastUndo({ members, taskTemplates, schedules, hub });
+    }
     if (DEMO) {
       status("Демо · сохранено локально");
       return true;

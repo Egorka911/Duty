@@ -4,7 +4,7 @@ import { board, entries } from "./planData";
 import { monday, lessons } from "./Study";
 import { special, countDay } from "./distribution";
 import { addDaysISO, inAbsence, formatRuDate } from "./dates";
-import { slotKey } from "../supabase/functions/_shared/team.mjs";
+import { acknowledged } from "../supabase/functions/_shared/team.mjs";
 import { access } from "./Access";
 export function RuleOptions({ model: m }) {
   const r = m.hub.rules || {};
@@ -160,7 +160,7 @@ export function Team({ model: m }) {
                         ? ["battery"]
                         : []),
                     ].map((k) =>
-                      m.hub.acks?.[slotKey(d, k)]?.who === id
+                      acknowledged(m.hub.acks, d, k, id)
                         ? " · Ознакомлен"
                         : " · Нет подтверждения",
                     )}

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { respond, attachment } from "../supabase/functions/_shared/team.mjs";
+import { respond, attachment, acknowledged } from "../supabase/functions/_shared/team.mjs";
 import { events } from "../supabase/functions/duty-notify/events.mjs";
 const date = "2026-12-19",
   to = "2026-12-20";
@@ -87,3 +87,25 @@ assert.equal(
   1,
 );
 assert.equal(state.schedules[date].planner[0].thread.length, 1);
+
+// A shared duty needs one independent acknowledgement per participant.
+const batteryDate = "2026-12-21";
+state.schedules[batteryDate] = { slots: [], batteryDutyIds: ["a", "b"] };
+const ack = { kind: "ack", id: "battery", date: batteryDate };
+state.hub.acks[batteryDate + "/battery"] = { who: "a", now: 1 };
+apply("b", "cadet", ack);
+assert.ok(acknowledged(state.hub.acks, batteryDate, "battery", "a"));
+assert.ok(acknowledged(state.hub.acks, batteryDate, "battery", "b"));
+assert.throws(() => apply("c", "cadet", ack));
+delete state.hub.acks[batteryDate + "/battery"];
+apply("a", "cadet", ack);
+apply("b", "cadet", ack);
+for (const who of ["a", "b"]) {
+  const view = participantView(state, { member_id: who, duty_role: "cadet" });
+  assert.ok(acknowledged(view.hub.acks, batteryDate, "battery", who));
+  assert.ok(acknowledged(state.hub.acks, batteryDate, "battery", who));
+  assert.ok(Object.values(view.hub.acks).every((a) => a.who === who));
+}
+assert.ok(acknowledged(state.hub.acks, date, "s", "a"));
+assert.ok(!acknowledged(state.hub.acks, date, "s", "b"));
+console.log("Shared battery duty: independent acknowledgements and legacy reads OK");

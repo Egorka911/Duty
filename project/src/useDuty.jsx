@@ -133,12 +133,11 @@ export function useDuty() {
   });
   const protectRestDay = true;
 
-  const [localMax, setLocalMax] = useState(() =>
+  const [localMax] = useState(() =>
     Number(localStorage.getItem("bat_v12_maxweek") || 0),
   );
   const maxShiftsPerWeek = hub.rules?.weekly ?? localMax;
   function setMaxShiftsPerWeek(n) {
-    setLocalMax(n);
     commit("Лимит смен сохранён", {
       hub: { ...hub, rules: { ...hub.rules, weekly: n } },
     });
@@ -425,6 +424,7 @@ export function useDuty() {
     version,
     request,
   } = useSync({
+    maxShiftsPerWeek,
     hub,
     setHub,
     members,
@@ -499,6 +499,10 @@ export function useDuty() {
           setConfirmDialog(null);
           return showToast("Данные изменились. Повторите действие.");
         }
+        const restoredHub = snap.scheduleActivity
+          ? { ...hub, ...snap.scheduleActivity }
+          : hub;
+        setHub(restoredHub);
         setSchedules(snap.schedules);
         if (snap.members) setMembers(snap.members);
         const { nextLogs } = createLogAndBackup(
@@ -508,6 +512,7 @@ export function useDuty() {
           "RESTORE",
         );
         pushToCloudNow({
+          hub: restoredHub,
           schedules: snap.schedules,
           members: snap.members || members,
           logs: nextLogs,
@@ -1595,7 +1600,7 @@ export function useDuty() {
     setConfirmDialog({
       title: "⚠ Сбросить всё?",
       message:
-        "Будет создан бэкап, затем очищены график, занятия, поручения, заметки и журнал. Шаблоны и бойцы сохранятся.",
+        "Будет создан бэкап. График, обмены, подтверждения, занятия, поручения, заметки и журнал будут очищены. Правила, объявления, шаблоны и личный состав сохранятся.",
       confirmLabel: "Сбросить",
       onConfirm: () => {
         if (opened !== revision.current) {
@@ -1607,16 +1612,20 @@ export function useDuty() {
           time: new Date().toLocaleString("ru-RU"),
           type: "RESET",
           label: "Снимок перед сбросом",
+          scheduleActivity: { swaps: hub.swaps || [], acks: hub.acks || {} },
           schedules: JSON.parse(JSON.stringify(schedules)),
           members: JSON.parse(JSON.stringify(members)),
         };
         const nextBackups = [snap, ...backups.slice(0, 7)];
         const emptySchedules = {};
+        const nextHub = { ...hub, swaps: [], acks: {} };
+        setHub(nextHub);
         setSchedules(emptySchedules);
         setLogs([]);
         setBackups(nextBackups);
         pushToCloudNow({
           schedules: emptySchedules,
+          hub: nextHub,
           logs: [],
           backups: nextBackups,
         });
