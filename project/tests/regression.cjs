@@ -76,6 +76,41 @@ const path = require("path");
     return view();
   };
   const assert = require("node:assert/strict");
+  global.confirm = () => true;
+  for (const limit of [0, 2]) {
+    stored.bat_v12_maxweek = String(limit);
+    reset().setMaxShiftsPerWeek(3);
+    assert.equal(view().maxShiftsPerWeek, 3);
+    view().undoLastAction();
+    assert.equal(view().maxShiftsPerWeek, limit);
+    assert.equal(view().hub.rules.weekly, limit);
+    view().setMaxShiftsPerWeek(4);
+    view().undoLastAction();
+    assert.equal(view().maxShiftsPerWeek, limit);
+  }
+  delete stored.bat_v12_maxweek;
+  const activity = {
+    swaps: [{ id: "x", status: "pending" }, { id: "y", status: "agreed" }],
+    acks: { [d + "/a"]: { who: "test0" } },
+  };
+  const shared = { posts: [{ title: "Тест" }], rules: { weekly: 3 } };
+  const hub = { ...activity, ...shared };
+  reset().commit("Test", { hub });
+  view().resetAllData();
+  view().confirmDialog.onConfirm();
+  assert.deepEqual(view().hub, { ...shared, swaps: [], acks: {} });
+  const backup = view().backups[0];
+  assert.deepEqual(backup.scheduleActivity, activity);
+  view().undoLastAction();
+  assert.deepEqual(view().hub, hub);
+  assert.deepEqual(view().schedules[d].slots, slots);
+  view().resetAllData();
+  view().confirmDialog.onConfirm();
+  view().restoreBackupSnapshot(backup);
+  view().confirmDialog.onConfirm();
+  assert.deepEqual(view().hub, hub);
+  assert.deepEqual(view().schedules[d].slots, slots);
+  console.log("Weekly limit undo, reset, undo reset and restore OK");
   let m = reset();
   m.setStatTaskFilter("BATTERY");
   m = view();

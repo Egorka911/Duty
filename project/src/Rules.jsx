@@ -1,3 +1,4 @@
+import { RuleOptions } from "./Reports";
 import React from "react";
 export default function Rules(props) {
   const {
@@ -15,7 +16,7 @@ export default function Rules(props) {
   } = props;
   return (
     <>
-      {" "}
+      {props.teamEnabled && <RuleOptions key={JSON.stringify(props.hub.rules)} model={props} />}
       <div className="p-3 space-y-3 fade-in">
         <div className="bg-white dark:bg-slate-900 rounded-2xl p-3.5 border border-slate-200 dark:border-slate-800 space-y-2">
           <h2 className="text-sm font-extrabold">⚙️ Правила генерации</h2>
@@ -36,7 +37,7 @@ export default function Rules(props) {
           </small>
 
           <div className="flex items-center justify-between text-xs">
-            <span className="font-semibold">Макс. смен в неделю:</span>
+            <span className="font-semibold">Макс. смен в неделю{!props.teamEnabled && " на устройстве"}:</span>
             <select
               value={maxShiftsPerWeek}
               onChange={(e) => setMaxShiftsPerWeek(Number(e.target.value))}

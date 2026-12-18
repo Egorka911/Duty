@@ -1,5 +1,9 @@
 package io.github.egorka911.dutymotion.preview;
 import android.app.Activity;
+import android.hardware.biometrics.BiometricPrompt;
+import android.os.Build;
+import android.os.CancellationSignal;
+import android.print.PrintManager;
 import android.os.Bundle;
 import android.content.*;
 import android.net.Uri;
@@ -33,7 +37,7 @@ public final class MainActivity extends Activity {
  public final class Native {
   @JavascriptInterface public String token(){return session;}
   @JavascriptInterface public String user(){return session.isEmpty()?"":prefs.getString("id","");}
-  @JavascriptInterface public void clear(){session="";prefs.edit().clear().commit();}
+  @JavascriptInterface public void clear(){session="";prefs.edit().clear().apply();DayWidget.refresh(MainActivity.this);}
   @JavascriptInterface public boolean save(String value,String id){
    if(value==null||id==null||!id.matches("[0-9]{1,16}")||!value.matches("[0-9a-f]{64}"))return false;
    try{
@@ -42,6 +46,34 @@ public final class MainActivity extends Activity {
     if(!prefs.edit().putString("iv",Base64.encodeToString(c.getIV(),2)).putString("data",Base64.encodeToString(data,2)).putString("id",id).commit())return false;
     session=value;return true;
    }catch(Exception e){return false;}
+  }
+  @JavascriptInterface public void widget(String lines){
+   if(lines==null||lines.length()>4096)return;
+   prefs.edit().putString("week",lockEnabled()?"":lines).apply();
+   DayWidget.refresh(MainActivity.this);
+  }
+  @JavascriptInterface public boolean lockEnabled(){return prefs.getBoolean("lock",false);}
+  @JavascriptInterface public void setLock(boolean enabled){
+   runOnUiThread(new Runnable(){public void run(){
+    if(Build.VERSION.SDK_INT<28){message("Требуется Android 9 или новее");return;}
+    if(enabled)authenticate(true);
+    else if(!locked){prefs.edit().putBoolean("lock",false).apply();getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);message("Блокировка отключена");}
+   }});
+  }
+  @JavascriptInterface public void printReport(){
+   runOnUiThread(new Runnable(){public void run(){if(!locked)((PrintManager)getSystemService(PRINT_SERVICE)).print("Duty",web.createPrintDocumentAdapter("Duty"),null);}});
+  }
+  @JavascriptInterface public void download(String name,String url){
+   if(url==null||url.length()>16000000||!url.startsWith("data:"))return;
+   runOnUiThread(new Runnable(){public void run(){
+    if(locked||outgoing!=null)return;
+    try{
+     String mime=url.substring(5,url.indexOf(";base64,"));
+     if(!mime.matches("image/(jpeg|png|webp)|application/(xml|pdf|json)"))return;
+     outgoing=Base64.decode(url.substring(url.indexOf(',')+1),Base64.DEFAULT);
+     startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(mime).putExtra(Intent.EXTRA_TITLE,name),21);
+    }catch(Exception e){outgoing=null;message("Не удалось сохранить файл");}
+   }});
   }
   @JavascriptInterface public void openBot(){launch(new Intent(Intent.ACTION_VIEW,Uri.parse("https://example.invalid")));}
   @JavascriptInterface public void calendar(String date,String title){
@@ -54,6 +86,51 @@ public final class MainActivity extends Activity {
   }
  }
  void launch(final Intent i){runOnUiThread(new Runnable(){public void run(){try{startActivity(i);}catch(Exception e){Toast.makeText(MainActivity.this,"Приложение не найдено",Toast.LENGTH_LONG).show();}}});}
+ Channel channel;
+ boolean isStoppedForUpdates;
+ boolean locked,asking;
+ byte[] outgoing;
+ ValueCallback<Uri[]> chooser;
+ void message(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
+ void authenticate(final boolean setup){
+  if(asking||Build.VERSION.SDK_INT<28)return;
+  asking=true;
+  BiometricPrompt prompt=new BiometricPrompt.Builder(this).setTitle("Открыть Duty")
+    .setNegativeButton("Отмена",getMainExecutor(),new DialogInterface.OnClickListener(){public void onClick(DialogInterface d,int w){asking=false;if(!setup)finish();}}).build();
+  prompt.authenticate(new CancellationSignal(),getMainExecutor(),new BiometricPrompt.AuthenticationCallback(){
+    public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result){
+     asking=false;locked=false;
+     getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+     prefs.edit().putBoolean("lock",true).remove("week").apply();
+     DayWidget.refresh(MainActivity.this);
+     web.setVisibility(View.VISIBLE);
+     if(!setup)channel.resume();
+     if(setup)message("Блокировка включена");
+    }
+    public void onAuthenticationError(int code,CharSequence reason){asking=false;message(reason.toString());if(!setup)finish();}
+  });
+ }
+ @Override protected void onStop(){
+  if(prefs.getBoolean("lock",false)){locked=true;web.setVisibility(View.INVISIBLE);}
+  isStoppedForUpdates=true;
+  super.onStop();
+ }
+ @Override protected void onResume(){
+  super.onResume();
+  isStoppedForUpdates=false;
+  if(locked)authenticate(false);else channel.resume();
+ }
+ @Override protected void onActivityResult(int request,int result,Intent data){
+  super.onActivityResult(request,result,data);
+  Uri uri=result==RESULT_OK&&data!=null?data.getData():null;
+  if(uri!=null&&!"content".equals(uri.getScheme()))uri=null;
+  if(request==20&&chooser!=null){chooser.onReceiveValue(uri==null?null:new Uri[]{uri});chooser=null;}
+  if(request==21&&outgoing!=null){
+   if(uri!=null)try(java.io.OutputStream out=getContentResolver().openOutputStream(uri)){out.write(outgoing);}
+   catch(Exception e){message("Ошибка записи");}
+   outgoing=null;
+  }
+ }
  @Override public void onCreate(Bundle b){
   super.onCreate(b);
   prefs=getSharedPreferences("duty",MODE_PRIVATE);
@@ -71,7 +148,18 @@ public final class MainActivity extends Activity {
   web=new WebView(this);web.setBackgroundColor(0xffeaf3ff);
   WebSettings s=web.getSettings();s.setAllowFileAccess(false);s.setAllowContentAccess(false);s.setDomStorageEnabled(true);
   s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);s.setJavaScriptEnabled(true);
-  web.setWebChromeClient(new WebChromeClient());
+  locked=prefs.getBoolean("lock",false);
+  if(locked){web.setVisibility(View.INVISIBLE);getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);}
+  web.setWebChromeClient(new WebChromeClient(){
+   @Override public boolean onShowFileChooser(WebView view,ValueCallback<Uri[]> callback,FileChooserParams params){
+    if(locked||chooser!=null)return false;
+    chooser=callback;
+    try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+     .setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/jpeg","image/png","image/webp","application/pdf"}),20);}
+    catch(Exception e){chooser=null;return false;}
+    return true;
+   }
+  });
   web.setWebViewClient(new WebViewClient(){
    @Override public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest r){return !HOME.equals(r.getUrl().toString());}
    @Override public WebResourceResponse shouldInterceptRequest(WebView w,WebResourceRequest r){
@@ -82,6 +170,7 @@ public final class MainActivity extends Activity {
    }
   });
   web.addJavascriptInterface(new Native(),"DutyNative");
+  channel=Channel.attach(this);
   root.addView(web,new FrameLayout.LayoutParams(-1,-1));setContentView(root);web.loadUrl(HOME);
  }
  @Override protected void onDestroy(){web.removeJavascriptInterface("DutyNative");web.destroy();super.onDestroy();}

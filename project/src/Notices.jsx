@@ -28,6 +28,14 @@ export default function Notices(props) {
           )}
         </div>
       )}
+      {props.volatile && (
+        <div role="alert" className="storageAlert">
+          Память заполнена. Изменения могут пропасть при закрытии.{" "}
+          {pendingSync && (
+            <button onClick={props.exportDraft}>Скачать черновик</button>
+          )}
+        </div>
+      )}
       {pendingSync && (
         <div
           role="status"

@@ -1,3 +1,4 @@
+import { TaskFlow, StudyWeek, LessonFields, FileLink, upload } from "./Study";
 import React, { useEffect, useRef, useState } from "react";
 import {
   BookOpenCheck,
@@ -44,7 +45,9 @@ const dateRange = { min: "1000-01-01", max: "9999-12-31" };
 
 export function PlanLink({ model: m, date }: Props & { date: string }) {
   const list = entries(m.schedules[date]);
-  const first = list.filter((e) => e.kind === "lesson").sort(byTime)[0];
+  const first = list
+    .filter((e) => e.kind === "lesson" && !e.cancelled)
+    .sort(byTime)[0];
   const pending = list.filter((e) => e.kind === "task" && !e.done);
   const preview =
     pending[0] || list.find((e) => e.kind === "note" && e.id !== "primary");
@@ -67,7 +70,7 @@ export function PlanLink({ model: m, date }: Props & { date: string }) {
           </small>
         )}
         <em>
-          {first
+          {first?.kind === "lesson"
             ? first.start + " · " + first.title
             : preview?.title || "Занятия, поручения и заметки"}
         </em>
@@ -108,36 +111,57 @@ function Editor({
     node.showModal();
     return () => node.close();
   }, []);
-  function submit(e: React.FormEvent<HTMLFormElement>) {
+  const [busy, wait] = useState(false);
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
     const val = (name: string) => String(data.get(name) || "").trim();
     const date = val("date");
-    const common = { id: old?.id || crypto.randomUUID(), title: val("title") };
-    const item: Entry =
-      kind === "lesson"
-        ? {
-            ...common,
-            kind,
-            start: val("start"),
-            end: val("end"),
-            teacher: val("teacher"),
-            place: val("place"),
-          }
-        : kind === "task"
+    const rev = m.revision.current;
+    wait(true);
+    try {
+      const common = {
+        id: old?.id || crypto.randomUUID(),
+        title: val("title"),
+      };
+      const item: Entry =
+        kind === "lesson"
           ? {
               ...common,
               kind,
-              memberId: val("memberId"),
-              done: task?.done || false,
+              start: val("start"),
+              end: val("end"),
+              teacher: val("teacher"),
+              place: val("place"),
+              color: val("color"),
+              homework: val("homework"),
+              cancelled: !!val("cancel"),
+              file: val("remove")
+                ? undefined
+                : (await upload(data.get("file"))) || lesson?.file,
             }
-          : { ...common, kind };
-    try {
-      m.saveEntry(previous, { date, item });
+          : kind === "task"
+            ? {
+                ...common,
+                kind,
+                memberId: val("memberId"),
+                thread:
+                  task?.memberId === val("memberId") ? task.thread : undefined,
+                stage:
+                  task?.memberId === val("memberId") ? task?.stage : "assigned",
+                done:
+                  (task?.memberId === val("memberId") && task.done) || false,
+              }
+            : { ...common, kind };
+      if (rev !== m.revision.current)
+        throw Error("Данные изменились. Проверьте форму.");
+      m.saveEntry(previous, { date, item }, Number(val("repeat") || 1));
       m.setPlanDate(date);
       close();
     } catch (err) {
       setError(err.message);
+    } finally {
+      wait(false);
     }
   }
   const label = { lesson: "Занятие", task: "Поручение", note: "Заметка" }[kind];
@@ -236,6 +260,7 @@ function Editor({
             </select>
           </label>
         )}
+        {kind === "lesson" && <LessonFields lesson={lesson} />}
         <p>Запись видят все участники взвода.</p>
         {error && <p role="alert">{error}</p>}
         <footer>
@@ -256,7 +281,7 @@ function Editor({
               <Trash2 size={20} />
             </button>
           )}
-          <button className="planPrimary" type="submit">
+          <button className="planPrimary" disabled={busy} type="submit">
             Сохранить
           </button>
         </footer>
@@ -272,7 +297,21 @@ export function Planner({ model: m }: Props) {
   const [draft, edit] = useState<Draft | null>(null);
   const date = m.planDate;
   const list = entries(m.schedules[date]);
-  const tasks = shared ? board(m.schedules, person, status) : [];
+  const tasks = shared
+    ? board(
+        m.schedules,
+        person,
+        ["open", "done"].includes(status) ? status : "",
+      ).filter(
+        ({ item }) =>
+          !status ||
+          status === "open" ||
+          status === "done" ||
+          (item.kind === "task" &&
+            !item.done &&
+            (item.stage || "assigned") === status),
+      )
+    : [];
   const canEdit = m.isUserAdmin;
   function row({ date: day, item }: DatedEntry) {
     const done = item.kind === "task" && item.done;
@@ -301,7 +340,14 @@ export function Planner({ model: m }: Props) {
               try {
                 m.saveEntry(
                   { date: day, item },
-                  { date: day, item: { ...item, done: !done } },
+                  {
+                    date: day,
+                    item: {
+                      ...item,
+                      done: !done,
+                      stage: done ? "active" : "done",
+                    },
+                  },
                 );
               } catch (err) {
                 m.showToast(err.message);
@@ -312,7 +358,28 @@ export function Planner({ model: m }: Props) {
           </button>
         )}
         <div className="entryText">
-          <b>{item.title}</b>
+          <b
+            style={
+              item.kind === "lesson"
+                ? {
+                    borderLeft: "4px solid " + (item.color || "#008e92"),
+                    paddingLeft: 6,
+                  }
+                : undefined
+            }
+          >
+            {item.kind === "lesson" && item.cancelled && "Отменено · "}
+            {item.title}
+          </b>
+          {item.kind === "lesson" && (
+            <>
+              {item.homework && <p>ДЗ · {item.homework}</p>}
+              <FileLink file={item.file} />
+            </>
+          )}
+          {item.kind === "task" && (
+            <TaskFlow model={m} item={item} date={day} />
+          )}
           {item.kind === "lesson" && (
             <>
               <small>
@@ -397,7 +464,10 @@ export function Planner({ model: m }: Props) {
               onChange={(e) => setStatus(e.target.value)}
             >
               <option value="">Все статусы</option>
-              <option value="open">В работе</option>
+              <option value="open">Все незавершённые</option>
+              <option value="assigned">Назначено</option>
+              <option value="active">В работе</option>
+              <option value="review">На проверке</option>
               <option value="done">Выполнены</option>
             </select>
           </div>
@@ -413,6 +483,7 @@ export function Planner({ model: m }: Props) {
         </section>
       ) : (
         <>
+          <StudyWeek model={m} />
           <div className="planDate">
             <button
               aria-label="Предыдущий день"

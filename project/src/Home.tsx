@@ -1,3 +1,4 @@
+import { Dashboard } from "./Dashboard";
 import { PlanLink } from "./Planner";
 import { Crystal } from "./Crystal";
 import { Count } from "./MotionKit";
@@ -411,6 +412,7 @@ export function Home({ model: m }: { model: Model }) {
   const [selected, choose] = useState<Selection | null>(null);
   return (
     <>
+      {m.mode === "Обзор" && <Dashboard model={m} />}
       <div className="segment">
         {["Обзор", "Неделя", "Мои дежурства"].map((label) => (
           <button

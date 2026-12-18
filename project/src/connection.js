@@ -17,10 +17,9 @@ const unlockAdminAccess = () =>
     "Для редактирования откройте приложение через Telegram с учётной записью редактора.",
   );
 const INITIAL_MEMBERS = [];
-const SUPA_URL = "https://example.invalid";
-const SUPA_KEY =
-  "demo";
-const ROOM_CODE = "demo_room";
+const SUPA_URL = DUTY_CLIENT.url ?? "https://example.invalid";
+const SUPA_KEY = DUTY_CLIENT.key ?? "demo";
+const ROOM_CODE = DUTY_CLIENT.room ?? "demo_room";
 export {
   tg,
   haptic,

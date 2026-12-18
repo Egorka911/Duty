@@ -2278,3 +2278,54 @@ body:has(.planEditor[open]) { overflow: hidden; }
 .daySymbols { display:flex; color:var(--mint); }
 .daySymbols svg { width:clamp(9px, 2.85vw, 14px); height:13px; stroke-width:2.2; }
 .calendarGrid button > span { padding-inline:1px; white-space:nowrap; }
+
+/* Common controls for team, education and reporting. */
+.suite { color:var(--ink);font-size:14px;min-width:0;line-height:1.45;overflow-wrap:anywhere;white-space:normal; }
+.glass {border-radius:22px;border:1px solid var(--line);background:var(--paper);background:color-mix(in srgb,var(--paper) 82%,transparent);backdrop-filter:blur(16px);box-shadow:0 6px 24px #0631540a;padding:14px;margin:12px 0}
+.overview {background:linear-gradient(125deg,#12b4aa15,transparent 58%),var(--paper)}
+.suite summary {cursor:pointer;font-weight:650;color:var(--blue);padding:4px 0;list-style:none}
+.suite summary::after {content:"＋";float:right;margin-left:4px}
+.suite[open]>summary::after,.suite details[open]>summary::after {content:"−"}
+.suite summary svg {display:inline-block;width:19px;margin-right:8px;vertical-align:middle}
+.suite small,.suite label,.suite .schoolDay span {display:block;color:var(--muted);font-size:13px;margin:5px 0}
+.suite article {border-top:1px solid var(--line);padding:10px 0;margin-top:8px}
+.suite article p {white-space:pre-wrap}
+.suite .line {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin:6px 0}
+.suite .line span {color:var(--blue);font-size:12px}
+.suite .line strong {font-size:19px;letter-spacing:-.03em}
+.suite :is(input,textarea,select):not([type=checkbox]) {display:block;min-width:0;width:100%;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;margin:6px 0;padding:9px;min-height:42px}
+.suite input[type=checkbox]{width:17px;min-height:17px;vertical-align:middle;accent-color:var(--blue)}
+.suite fieldset,.suite form,.suite select {min-width:0;max-width:100%}
+.suite a,.entryText a {color:var(--blue);text-decoration:underline}
+.suite button,.planGroup li .suite button,.planner .suite button {display:inline-block;width:auto;max-width:100%;min-height:38px;padding:8px 11px;background:var(--tint);color:var(--blue);border-radius:12px;font-weight:600;white-space:normal;line-height:1.35;margin:4px 4px 4px 0;font-size:13px}
+.suite button[aria-pressed=true],.suite form>button:last-child {color:white;background:#0666be}
+.suite .quickRow {display:flex;align-items:center;text-align:left;width:100%;gap:12px;background:transparent;color:var(--ink);padding:6px 0;font-size:15px}
+.quickRow svg {color:var(--blue);flex:none}
+.suite .pastDue {color:#c33c37}
+.dark .suite .pastDue {color:#ff9999}
+.suite .seven {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:12px 0}
+.seven button {padding:6px 0;margin:0;font-size:11px}
+.seven b {display:block;font-size:16px}
+.seven i {display:block;width:6px;height:6px;border-radius:50%;margin:3px auto}
+.studyDay {background:#0ec5ae}
+.busyDay {background:#ffad32}
+.planner .suite .schoolDay {text-align:left;width:100%;padding:10px}
+.suite .schoolDay span {border-left:3px solid #08a698;padding-left:7px;color:inherit}
+.barDuty {background:var(--rail);border-radius:12px;height:7px;overflow:hidden}
+.barDuty i {display:block;height:100%;background:linear-gradient(90deg,#0877db,#1acebb)}
+.scrollDuty {max-height:240px;overflow:auto}
+.storageAlert {position:fixed;bottom:94px;left:5%;width:90%;z-index:90;background:#a22431;color:white;border-radius:14px;padding:12px}
+.storageAlert button {font-weight:bold;text-decoration:underline}
+.dark.oled {--bg:black;--paper:black;--rail:#141414;--tint:#102138;--line:#253040}
+.oled .atmosphere,.oled .shell::before {display:none}
+.oled :is(.shell,.glass,.dock,.panel,.roster,.planGroup,.dark\:bg-slate-900),body:has(.oled){background:#000}
+#dutyPrint {display:none}
+@page {size:A4 portrait;margin:12mm}
+@media print {
+ body:has(#dutyPrint)>*:not(#dutyPrint){display:none!important}
+ #dutyPrint{display:block;color:#111;background:white;font-size:9pt}
+ #dutyPrint table{border-collapse:collapse;width:100%;margin-top:5mm}
+ #dutyPrint tr{break-inside:avoid}
+ #dutyPrint td{padding:1.5mm;border:1px solid #777;overflow-wrap:anywhere}
+ #dutyPrint tr:first-child{font-weight:bold}
+}

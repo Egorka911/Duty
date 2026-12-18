@@ -1,3 +1,5 @@
+import { participantView } from "../_shared/team.mjs";
+import { actions } from "../_shared/actions.ts";
 import { identity } from "./auth.mjs";
 const room = "demo_room";
 const acl = "duty_access_v21";
@@ -61,8 +63,17 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return reply(200);
   if (req.method !== "POST") return reply(405);
   try {
-    const { action, initData, target, decision, base, state, code, session } =
-      await req.json();
+    const {
+      action,
+      input,
+      initData,
+      target,
+      decision,
+      base,
+      state,
+      code,
+      session,
+    } = await req.json();
     let user;
     const exchange = action === "exchange";
     if (exchange || session) {
@@ -94,7 +105,11 @@ Deno.serve(async (req) => {
     }
     if (!user) return reply(401);
     const account = (
-      await db(acl + "?select=status,is_editor&telegram_id=eq." + user.id)
+      await db(
+        acl +
+          "?select=status,is_editor,member_id,duty_role,notify&telegram_id=eq." +
+          user.id,
+      )
     )[0];
     const admin = account?.is_editor === true && account.status === "approved";
     if (
@@ -117,26 +132,36 @@ Deno.serve(async (req) => {
     }
     if (!session && action === "request" && !account)
       await db(acl, "POST", { telegram_id: user.id, display_name: user.name });
+    if (["bind", "respond", "notify", "history"].includes(action))
+      return await actions({
+        action,
+        input,
+        account,
+        user,
+        admin,
+        db,
+        room,
+        acl,
+        reply,
+        base,
+      });
     if (action === "status" || action === "request" || action === "read") {
       const status = admin
         ? "owner"
         : account?.status || (action === "request" ? "pending" : "new");
-      if (action !== "read") return reply(200, { status });
+      if (action !== "read")
+        return reply(200, {
+          status,
+          memberId: account?.member_id,
+          role: admin ? "owner" : account?.duty_role || "cadet",
+          notify: account?.notify,
+        });
       if (!admin && status !== "approved") return reply(403);
       const [row] = await db(
         "duty_sync?room_code=eq." + room + "&select=state_json,updated_at",
       );
       if (!row) return reply(404);
-      if (!admin) {
-        const { members, schedules, taskTemplates } = row.state_json;
-        row.state_json = {
-          members,
-          schedules,
-          taskTemplates,
-          logs: [],
-          backups: [],
-        };
-      }
+      if (!admin) row.state_json = participantView(row.state_json, account);
       return reply(200, [row]);
     }
     if (!admin) return reply(403);

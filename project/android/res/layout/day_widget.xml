@@ -1,0 +1,4 @@
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+ android:id="@+id/day_text" android:layout_width="match_parent" android:layout_height="match_parent"
+ android:padding="16dp" android:textSize="16sp" android:textColor="#FFFFFF" android:background="#103E5E"
+ android:maxLines="6" android:ellipsize="end" android:text="Duty · Открыть расписание"/>

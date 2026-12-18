@@ -1,7 +1,13 @@
 import { changeEntry } from "./planData";
 import { useSync } from "./useSync";
 import React, { useState, useEffect, useRef, useMemo } from "react";
-import { distribution, countDay, validateSchedule } from "./distribution";
+import { respond } from "../supabase/functions/_shared/team.mjs";
+import {
+  restriction,
+  distribution,
+  countDay,
+  validateSchedule,
+} from "./distribution";
 import {
   tg,
   haptic,
@@ -74,10 +80,18 @@ export function useDuty() {
   }, []);
   const tomorrowISO = useMemo(() => addDaysISO(todayISO, 1), [todayISO]);
 
+  const [hub, setHub] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem("dutyHub") || "{}");
+    } catch {
+      return {};
+    }
+  });
   const [tab, setTab] = useState("TODAY");
   const [darkMode, setDarkMode] = useState(
     () => localStorage.getItem("duty_theme_blue") === "1",
   );
+  const [oled, setOled] = useState(() => localStorage.dutyOled === "1");
   const [toast, setToast] = useState(null);
   const [cloudStatus, setCloudStatus] = useState("⏳ Синхронизация...");
   const [waiting, setWaiting] = useState(true);
@@ -119,9 +133,21 @@ export function useDuty() {
   });
   const protectRestDay = true;
 
-  const [maxShiftsPerWeek, setMaxShiftsPerWeek] = useState(() =>
+  const [localMax, setLocalMax] = useState(() =>
     Number(localStorage.getItem("bat_v12_maxweek") || 0),
   );
+  const maxShiftsPerWeek = hub.rules?.weekly ?? localMax;
+  function setMaxShiftsPerWeek(n) {
+    if (!DEMO && !profile?.role) {
+      setLocalMax(n);
+      localStorage.setItem("bat_v12_maxweek", String(n));
+      showToast("Лимит сохранён на этом устройстве");
+      return;
+    }
+    commit("Лимит смен сохранён", {
+      hub: { ...hub, rules: { ...hub.rules, weekly: n } },
+    });
+  }
   const [logs, setLogs] = useState(() => {
     const s =
       localStorage.getItem("bat_v12_logs") ||
@@ -159,7 +185,12 @@ export function useDuty() {
   const [customSlotTitle, setCustomSlotTitle] = useState("");
   const [testResults, setTestResults] = useState(null);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [noteModalDate, setNoteModalDate] = useState(null);
+  const [noteModalDate, showNote] = useState(null);
+  const originalNote = useRef(null);
+  function setNoteModalDate(d) {
+    originalNote.current = schedules[d]?.note || "";
+    showNote(d);
+  }
   const [noteText, setNoteText] = useState("");
   const [copyModalDate, setCopyModalDate] = useState(null);
   const [copyRange, setCopyRange] = useState({ from: "", to: "" });
@@ -181,29 +212,34 @@ export function useDuty() {
     ).content = darkMode ? "#101521" : "#ffffff";
   }, [darkMode]);
   useEffect(
-    () => localStorage.setItem("bat_v12_members", JSON.stringify(members)),
+    () => void localStorage.setItem("bat_v12_members", JSON.stringify(members)),
     [members],
   );
   useEffect(
     () =>
-      localStorage.setItem("bat_v12_templates", JSON.stringify(taskTemplates)),
+      void localStorage.setItem(
+        "bat_v12_templates",
+        JSON.stringify(taskTemplates),
+      ),
     [taskTemplates],
   );
   useEffect(
-    () => localStorage.setItem("bat_v12_schedules", JSON.stringify(schedules)),
+    () =>
+      void localStorage.setItem("bat_v12_schedules", JSON.stringify(schedules)),
     [schedules],
   );
   useEffect(
-    () => localStorage.setItem("bat_v12_logs", JSON.stringify(logs)),
+    () => void localStorage.setItem("bat_v12_logs", JSON.stringify(logs)),
     [logs],
   );
   useEffect(
-    () => localStorage.setItem("bat_v12_backups", JSON.stringify(backups)),
+    () => void localStorage.setItem("bat_v12_backups", JSON.stringify(backups)),
     [backups],
   );
 
   useEffect(
-    () => localStorage.setItem("bat_v12_maxweek", String(maxShiftsPerWeek)),
+    () =>
+      void localStorage.setItem("bat_v12_maxweek", String(maxShiftsPerWeek)),
     [maxShiftsPerWeek],
   );
 
@@ -354,6 +390,32 @@ export function useDuty() {
     }
   };
 
+  useEffect(() => {
+    if (!DEMO || backups.some((b) => b.dayKey === todayISO)) return;
+    const snap = {
+      id: crypto.randomUUID(),
+      dayKey: todayISO,
+      time: todayISO,
+      type: "DAILY",
+      label: "Ежедневная копия",
+      schedules,
+      members,
+    };
+    setBackups((prev) => [snap, ...prev.slice(0, 7)]);
+  }, [todayISO]);
+  const [demoFull, setDemoFull] = useState(false);
+  useEffect(() => {
+    if (DEMO)
+      setDemoFull(
+        !localStorage.setItem("bat_v12_members", JSON.stringify(members)) ||
+          !localStorage.setItem("dutyHub", JSON.stringify(hub)) ||
+          !localStorage.setItem(
+            "bat_v12_schedules",
+            JSON.stringify(schedules),
+          ) ||
+          !localStorage.setItem("bat_v12_backups", JSON.stringify(backups)),
+      );
+  }, [hub, schedules, backups, members]);
   // ==== СИНХРОНИЗАЦИЯ ====
   const revision = useRef(0);
   const {
@@ -363,7 +425,14 @@ export function useDuty() {
     conflict,
     discardDraft,
     exportDraft,
+    profile,
+    volatile,
+    version,
+    request,
   } = useSync({
+    maxShiftsPerWeek,
+    hub,
+    setHub,
     members,
     taskTemplates,
     schedules,
@@ -426,11 +495,20 @@ export function useDuty() {
 
   const restoreBackupSnapshot = (snap) => {
     if (!isUserAdmin) return;
+    const opened = revision.current;
     setConfirmDialog({
       title: "⏪ Восстановить бэкап?",
       message: `График вернётся к состоянию от ${snap.time} («${snap.label}»).`,
       confirmLabel: "Восстановить",
       onConfirm: () => {
+        if (opened !== revision.current) {
+          setConfirmDialog(null);
+          return showToast("Данные изменились. Повторите действие.");
+        }
+        const restoredHub = snap.scheduleActivity
+          ? { ...hub, ...snap.scheduleActivity }
+          : hub;
+        setHub(restoredHub);
         setSchedules(snap.schedules);
         if (snap.members) setMembers(snap.members);
         const { nextLogs } = createLogAndBackup(
@@ -440,6 +518,7 @@ export function useDuty() {
           "RESTORE",
         );
         pushToCloudNow({
+          hub: restoredHub,
           schedules: snap.schedules,
           members: snap.members || members,
           logs: nextLogs,
@@ -459,6 +538,7 @@ export function useDuty() {
       "Последнее изменение отменено",
       false,
     );
+    if (lastUndo.hub) setHub(lastUndo.hub);
     setMembers(lastUndo.members);
     setTaskTemplates(lastUndo.taskTemplates);
     setSchedules(lastUndo.schedules);
@@ -726,8 +806,10 @@ export function useDuty() {
   }, [statsMap, statSquadFilter, statSearch, statSortBy, statTaskFilter]);
 
   // ==== ГЕНЕРАТОР ====
-  const { fixed, regular, candidates, runScheduleGenerator } =
-    distribution(maxShiftsPerWeek);
+  const { fixed, regular, candidates, runScheduleGenerator } = distribution(
+    maxShiftsPerWeek,
+    hub.rules,
+  );
   const [plan, setPlan] = useState(null);
   const [detail, explain] = useState(null);
 
@@ -741,6 +823,8 @@ export function useDuty() {
     complete = null,
     logDetails = "",
     type = "RECALC",
+    alternatives = null,
+    nextHub = null,
   ) {
     const changes = [],
       alerts = [],
@@ -755,9 +839,17 @@ export function useDuty() {
         row.a += countDay(old, row.m.id);
         row.b += countDay(day, row.m.id);
       }
-      const check = (id, penalty, unchanged = false) => {
+      const check = (
+        id,
+        penalty,
+        unchanged = false,
+        task = "Наряд по батарее",
+      ) => {
         const m = getMember(id),
           name = m?.fullName || "Неизвестный";
+        const reason = restriction(updated, d, m, task, hub.rules, penalty);
+        if (reason)
+          (unchanged ? alerts : blocks).push(d + " · " + name + " — " + reason);
         if (!penalty && maxShiftsPerWeek && !regular(old, id)) {
           const monday = addDaysISO(
             d,
@@ -825,6 +917,7 @@ export function useDuty() {
                 t.memberId === s.memberId &&
                 !!t.isPenalty === !!s.isPenalty,
             ),
+            s.title,
           );
         else open++;
         const before = old.slots?.find((t) => t.id === s.id);
@@ -875,6 +968,8 @@ export function useDuty() {
       before: spread("a"),
       after: spread("b"),
       revision: revision.current,
+      alternatives,
+      nextHub,
     });
   }
   function savePlan() {
@@ -892,9 +987,11 @@ export function useDuty() {
       plan.type,
     );
     setPlan(null);
+    if (plan.nextHub) setHub(plan.nextHub);
     setSchedules(updated);
     pushToCloudNow({
       schedules: updated,
+      hub: plan.nextHub || hub,
       logs: nextLogs,
       backups: nextBackups,
     });
@@ -907,19 +1004,47 @@ export function useDuty() {
       showToast("Выберите от 1 до 366 дней");
       return;
     }
-    preview(
-      runScheduleGenerator(
-        schedules,
-        !reset,
-        from,
-        daysDiff(from, to) + 1,
-        members,
-        taskTemplates,
-      ).updatedSchedules,
-      from,
-      to,
-      reset ? "Перерасчёт" : "Заполнение свободных задач",
+    const variants = [0, 1, 2].map(
+      (n) =>
+        distribution(maxShiftsPerWeek, hub.rules, n).runScheduleGenerator(
+          schedules,
+          !reset,
+          from,
+          daysDiff(from, to) + 1,
+          members,
+          taskTemplates,
+        ).updatedSchedules,
     );
+    const select = (index) =>
+      preview(
+        variants[index],
+        from,
+        to,
+        reset ? "Перерасчёт" : "Заполнение свободных задач",
+        null,
+        "",
+        "RECALC",
+        {
+          select,
+          index,
+          stats: variants.map((v) => {
+            const totals = members
+              .filter((m) => m.status === "ACTIVE")
+              .map((m) =>
+                Object.keys(v).reduce(
+                  (n, d) =>
+                    n + (d >= from && d <= to ? countDay(v[d], m.id) : 0),
+                  0,
+                ),
+              );
+            return totals.length
+              ? Math.max(...totals) - Math.min(...totals)
+              : 0;
+          }),
+          rev: revision.current,
+        },
+      );
+    select(0);
   };
   const fillEmptyDaysInMonth = () =>
     executeRecalculateRange(
@@ -1382,24 +1507,43 @@ export function useDuty() {
     showToast("Структура скопирована");
   };
 
-  function saveEntry(previous, next) {
+  function saveEntry(previous, next, repeat = 1) {
     if (!isUserAdmin) throw Error("Нет прав на редактирование.");
-    const updated = changeEntry(schedules, members, previous, next);
+    let updated = changeEntry(schedules, members, previous, next);
+    if (next?.item.kind === "lesson" && !previous)
+      for (let i = 1; i < Math.min(53, repeat); i++)
+        updated = changeEntry(updated, members, null, {
+          date: addDaysISO(next.date, i * 7),
+          item: { ...next.item, id: crypto.randomUUID() },
+        });
+    if (next?.item.file && JSON.stringify(updated).length > 3000000)
+      throw Error(
+        "Недостаточно места для вложения. Уменьшите файл или число повторов.",
+      );
     const { date, item } = next || previous;
     const label = { lesson: "Занятие", task: "Поручение", note: "Заметка" };
     const action = !next ? "Удалено" : previous ? "Изменено" : "Добавлено";
-    const { nextLogs } = createLogAndBackup(
+    const { nextLogs, nextBackups } = createLogAndBackup(
       label[item.kind],
       action + " · " + date + " · " + item.title.slice(0, 60),
+      !!previous,
     );
     setSchedules(updated);
-    pushToCloudNow({ schedules: updated, logs: nextLogs });
+    pushToCloudNow({
+      schedules: updated,
+      logs: nextLogs,
+      backups: nextBackups,
+    });
     showToast(action);
   }
 
   const saveDayNote = () => {
     if (!isUserAdmin) return;
     if (!noteModalDate) return;
+    if ((schedules[noteModalDate]?.note || "") !== originalNote.current)
+      return alert(
+        "Заметка уже изменилась. Скопируйте свой текст и откройте её заново.",
+      );
     const day = schedules[noteModalDate] || {
       date: noteModalDate,
       batteryDutyIds: [],
@@ -1458,27 +1602,36 @@ export function useDuty() {
 
   const resetAllData = () => {
     if (!isUserAdmin) return;
+    const opened = revision.current;
     setConfirmDialog({
       title: "⚠ Сбросить всё?",
       message:
-        "Будет создан бэкап, затем очищены график, занятия, поручения, заметки и журнал. Шаблоны и бойцы сохранятся.",
+        "Будет создан бэкап. График, обмены, подтверждения, занятия, поручения, заметки и журнал будут очищены. Правила, объявления, шаблоны и личный состав сохранятся.",
       confirmLabel: "Сбросить",
       onConfirm: () => {
+        if (opened !== revision.current) {
+          setConfirmDialog(null);
+          return showToast("Данные изменились. Повторите действие.");
+        }
         const snap = {
           id: `bk_${Date.now()}`,
           time: new Date().toLocaleString("ru-RU"),
           type: "RESET",
           label: "Снимок перед сбросом",
+          scheduleActivity: { swaps: hub.swaps || [], acks: hub.acks || {} },
           schedules: JSON.parse(JSON.stringify(schedules)),
           members: JSON.parse(JSON.stringify(members)),
         };
         const nextBackups = [snap, ...backups.slice(0, 7)];
         const emptySchedules = {};
+        const nextHub = { ...hub, swaps: [], acks: {} };
+        setHub(nextHub);
         setSchedules(emptySchedules);
         setLogs([]);
         setBackups(nextBackups);
         pushToCloudNow({
           schedules: emptySchedules,
+          hub: nextHub,
           logs: [],
           backups: nextBackups,
         });
@@ -1713,7 +1866,141 @@ export function useDuty() {
   };
   const [mode, modeSet] = useState("Обзор");
   const [offset, shift] = useState(0);
-  const [who, pick] = useState(() => localStorage.dutyPerson || "");
+  const [chosenPerson, pick] = useState(() => localStorage.dutyPerson || "");
+  const who = profile?.memberId || chosenPerson;
+  const actor = {
+    role: DEMO ? "owner" : profile?.role || (isUserAdmin ? "owner" : "cadet"),
+    // A local selection on the legacy server only filters the already visible schedule.
+    memberId: DEMO ? who || String(members[0]?.id || "")
+      : profile?.role ? profile.memberId : who,
+  };
+  function commit(label, patch, backup = false) {
+    if (!isUserAdmin) return false;
+    const { nextLogs, nextBackups } = createLogAndBackup(label, "", backup);
+    if (patch.hub) setHub(patch.hub);
+    if (patch.schedules) setSchedules(patch.schedules);
+    if (patch.members) setMembers(patch.members);
+    pushToCloudNow({ ...patch, logs: nextLogs, backups: nextBackups });
+    showToast(label);
+    return true;
+  }
+  const submitting = useRef(false);
+  async function act(input) {
+    if (submitting.current) return false;
+    submitting.current = true;
+    try {
+      const data = respond({ schedules, hub, members }, actor, input, todayISO);
+      if (input.file && JSON.stringify(data.schedules).length > 3000000)
+        throw Error("Недостаточно места для вложения");
+      if (DEMO || isUserAdmin)
+        return commit(data.summary, {
+          schedules: data.schedules,
+          hub: data.hub,
+        });
+      const r = await request({
+        action: "respond",
+        input,
+        base: version.current,
+      });
+      if (!r.ok) {
+        if (r.status === 409) await pullFromCloudNow();
+        throw Error(
+          r.status === 409
+            ? "Данные изменились. Повторите действие."
+            : "Не удалось сохранить. Проверьте права и сеть.",
+        );
+      }
+      await pullFromCloudNow();
+      showToast(data.summary);
+      return true;
+    } catch (e) {
+      showToast(e.message);
+      return false;
+    } finally {
+      submitting.current = false;
+    }
+  }
+  function approve(swap) {
+    if (!isUserAdmin || swap.status !== "agreed") return;
+    const updated = structuredClone(schedules);
+    const a = updated[swap.date]?.slots?.find((s) => s.id === swap.slot),
+      b = updated[swap.to]?.slots?.find((s) => s.id === swap.other);
+    const [start, end] = [swap.date, swap.to].sort();
+    if (
+      !a ||
+      !b ||
+      a.isPenalty ||
+      b.isPenalty ||
+      String(a.memberId) !== swap.from ||
+      String(b.memberId) !== swap.peer ||
+      start < todayISO ||
+      daysDiff(start, end) > 365
+    )
+      return showToast("Обмен устарел или превышает год");
+    [a.memberId, b.memberId] = [b.memberId, a.memberId];
+    for (const s of [a, b])
+      Object.assign(s, { locked: true, isManual: true, reason: "Обмен" });
+    preview(
+      updated,
+      start,
+      end,
+      "Обмен дежурствами",
+      null,
+      "",
+      "ASSIGNMENT",
+      null,
+      {
+        ...hub,
+        swaps: hub.swaps.map((x) =>
+          x.id === swap.id ? { ...x, status: "approved" } : x,
+        ),
+      },
+    );
+  }
+  function restoreRecord(source, date, id) {
+    const day = source[date];
+    if (!day || !isUserAdmin) return;
+    const target = schedules[date] || { date, slots: [], batteryDutyIds: [] };
+    if (id === "slots") {
+      const copy = {
+        ...schedules,
+        [date]: {
+          ...target,
+          slots: day.slots || [],
+          batteryDutyIds: day.batteryDutyIds || [],
+        },
+      };
+      if (
+        validateSchedule(copy, members).errors.some(
+          (e) => e.startsWith(date) || e.startsWith(addDaysISO(date, 1)),
+        )
+      )
+        return showToast("Конфликт назначений или отдыха");
+      preview(copy, date, date, "Возврат дежурств", null, "", "RESTORE");
+      return;
+    }
+    const next = { ...target };
+    if (id === "primary") next.note = day.note;
+    else {
+      const entry = day.planner.find((i) => i.id === id);
+      if (
+        Object.values(schedules).some(
+          (d) => d.date !== date && d.planner?.some((i) => i.id === id),
+        )
+      )
+        return showToast("Запись перенесена на другую дату");
+      next.planner = [
+        ...(target.planner || []).filter((i) => i.id !== id),
+        entry,
+      ];
+    }
+    if (confirm("Восстановить выбранную запись за " + date + "?"))
+      commit(
+        "Запись восстановлена",
+        { schedules: { ...schedules, [date]: next } },
+        true,
+      );
+  }
   const [notify, toggle] = useState(() => localStorage.dutyAlert === "yes");
   const [install, offer] = useState(() => window.installEvent);
   const [help, guide] = useState(false);
@@ -1866,6 +2153,20 @@ export function useDuty() {
           : "Через " + difference(d) + " дн.";
 
   return {
+    oled,
+    setOled,
+    hub,
+    profile,
+    teamEnabled: DEMO || Boolean(profile?.role),
+    act,
+    actor,
+    approve,
+    commit,
+    restoreRecord,
+    jobs,
+    volatile: volatile || demoFull,
+    version,
+    revision,
     enable,
     openPlanner,
     planDate,

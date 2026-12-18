@@ -1,7 +1,13 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.github.egorka911.dutymotion.preview" android:versionCode="223" android:versionName="2.2.3">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.github.egorka911.dutymotion.preview" android:versionCode="301" android:versionName="3.0.1">
  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
+ <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
  <application android:allowBackup="false" android:usesCleartextTraffic="false" android:label="Duty Test" android:icon="@drawable/icon" android:hardwareAccelerated="true" android:theme="@style/ThemeDuty">
  <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|keyboardHidden|uiMode">
  <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
- </activity></application>
+ </activity>
+ <receiver android:name=".DayWidget" android:exported="false">
+  <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+  <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget"/>
+ </receiver>
+ </application>
 </manifest>

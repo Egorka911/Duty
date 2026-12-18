@@ -9,3 +9,4 @@ Duty-Demo.html
 *.keystore
 *.apk
 sign-local/
+__pycache__/

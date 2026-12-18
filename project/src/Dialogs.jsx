@@ -920,6 +920,26 @@ export default function Dialogs(props) {
                 <Count n={plan.open} />
               </p>
             </div>
+            {plan.alternatives && (
+              <div className="suite compact">
+                <small>Варианты · разница в сменах</small>
+                {["Баланс", "Сдвиг очереди", "Разные задачи"].map((x, i) => (
+                  <button
+                    key={x}
+                    aria-pressed={i === plan.alternatives.index}
+                    onClick={() =>
+                      props.revision.current === plan.alternatives.rev
+                        ? plan.alternatives.select(i)
+                        : props.showToast(
+                            "Данные изменились. Повторите расчёт.",
+                          )
+                    }
+                  >
+                    {x} · {plan.alternatives.stats[i]}
+                  </button>
+                ))}
+              </div>
+            )}
             {plan.blocks.length > 0 && (
               <div className="danger">
                 Сначала устраните конфликты

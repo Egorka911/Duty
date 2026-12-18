@@ -58,7 +58,7 @@ function App() {
   }, [m.tab]);
   return (
     <MotionConfig reducedMotion="user">
-      <div className={m.darkMode ? "dark" : "light"}>
+      <div className={m.darkMode ? (m.oled ? "dark oled" : "dark") : "light"}>
         <Refraction />
         <Atmosphere />
         <main className="shell" onPointerDownCapture={ink}>

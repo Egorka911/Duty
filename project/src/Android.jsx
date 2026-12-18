@@ -16,6 +16,18 @@ async function mobile(action, extra = {}) {
   if (!r.ok) throw Error(String(r.status));
   return r.json();
 }
+function Updates() {
+  if (!window.DutyUpdates) return null;
+  return (
+    <button
+      type="button"
+      className="toBot"
+      onClick={() => window.DutyUpdates.check()}
+    >
+      Проверить обновления · {DUTY_CLIENT.version}
+    </button>
+  );
+}
 export function SignIn() {
   const [code, set] = useState(""),
     [error, fail] = useState(""),
@@ -49,12 +61,15 @@ export function SignIn() {
         <div className="gateIcon">
           <Mark />
         </div>
-        <b>Duty · Android</b>
+        <b>{window.DutyUpdates ? "Duty Team" : "Duty · Android"}</b>
         <h1>Подключить телефон</h1>
         <p>
           Открой график в Telegram. В разделе «Архив» нажми «Подключить Android»
           и скопируй одноразовый код.
         </p>
+        {window.DutyUpdates && (
+          <p>Вход отключит предыдущую Android-сессию этого аккаунта.</p>
+        )}
         <form onSubmit={login}>
           <input
             placeholder="Код из Telegram"
@@ -73,6 +88,7 @@ export function SignIn() {
         <button className="toBot" onClick={() => bridge.openBot()}>
           Открыть Telegram
         </button>
+        <Updates />
       </section>
     </main>
   );
@@ -107,6 +123,7 @@ export function Device() {
       {bridge ? (
         <>
           <p>Вход подтверждён через Telegram.</p>
+          <Updates />
           <button disabled={busy} onClick={() => action("logout")}>
             Выйти на телефоне
           </button>
