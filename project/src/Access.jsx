@@ -106,7 +106,7 @@ export function Gate({ children }) {
         <div className="gateIcon">
           {state === "pending" ? <Shield /> : <Mark />}
         </div>
-        <b>Duty · {DUTY_CLIENT.version ?? "4.0.0"}</b>
+        <b>Duty · {DUTY_CLIENT.version ?? "4.0.1"}</b>
         <h1>{title}</h1>
         <p>{desc}</p>
         {["error", "browser", "expired"].includes(state) && <Offline />}
