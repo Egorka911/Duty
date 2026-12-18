@@ -1,0 +1,219 @@
+import {
+  Refraction,
+  Atmosphere,
+  Splash,
+  Shimmer,
+  useFlights,
+} from "./MotionKit";
+import { Gate } from "./Access";
+import { ink, useDirection, revealTheme } from "./effects";
+import React, { useEffect, useRef } from "react";
+import { createRoot } from "react-dom/client";
+import { motion as M, MotionConfig, AnimatePresence } from "motion/react";
+import {
+  CalendarDays,
+  ChartNoAxesColumn,
+  Settings2,
+  Archive as Box,
+  Sun,
+  Moon,
+  Search,
+  Undo2,
+  Copy,
+  House,
+} from "lucide-react";
+import { useDuty } from "./useDuty";
+import { Home, Balance, spring } from "./Home";
+import Calendar from "./Calendar";
+import Stats from "./Stats";
+import Rules from "./Rules";
+import Archive from "./Archive";
+import Dialogs from "./Dialogs";
+import Notices from "./Notices";
+const tabs = [
+  ["TODAY", "Сегодня", House],
+  ["SCHEDULE", "Календарь", CalendarDays],
+  ["STATS", "Нагрузки", ChartNoAxesColumn],
+  ["TASKS", "Правила", Settings2],
+  ["CLOUD", "Архив", Box],
+] as const;
+function App() {
+  const m = useDuty();
+  useFlights(m.schedules);
+  const touch = useRef([0, 0]);
+  const direction = useDirection(tabs.findIndex(([id]) => id === m.tab));
+  const monthDirection = useDirection(m.calendarMonthISO);
+  const ready =
+    !m.waiting &&
+    (!m.offline ||
+      m.pendingSync ||
+      m.localStorage.getItem("duty21Cached") === "1" ||
+      Object.keys(m.schedules).length > 0);
+  const sync = m.cloudStatus.includes("инхронизирован");
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [m.tab]);
+  return (
+    <MotionConfig reducedMotion="user">
+      <div className={m.darkMode ? "dark" : "light"}>
+        <Refraction />
+        <Atmosphere />
+        <main className="shell" onPointerDownCapture={ink}>
+          <Notices {...m} />
+          <div className="cap">
+            <header className="mast">
+              <div>
+                <h1>Контроль взвода</h1>
+                <div className="state">
+                  <i className={sync || DEMO ? "online" : ""} />
+                  <span>
+                    {sync
+                      ? "Синхронизировано"
+                      : m.cloudStatus.replace(/^[^А-Яа-яё]+/u, "")}
+                  </span>
+                  {!DEMO &&
+                    (m.isUserAdmin ? (
+                      <b>Редактор</b>
+                    ) : (
+                      <button onClick={m.unlockAdminAccess}>Просмотр</button>
+                    ))}
+                </div>
+              </div>
+              <div className="topbuttons">
+                <button
+                  disabled={!ready}
+                  title="Скопировать сводку в чат"
+                  aria-label="Скопировать сводку в чат"
+                  onClick={m.copyTodayTomorrowToChat}
+                >
+                  <Copy />
+                </button>
+                <button
+                  title="Поиск"
+                  aria-label="Поиск"
+                  onClick={() => m.setSearchOpen(true)}
+                >
+                  <Search />
+                </button>
+                <button
+                  title="Тема"
+                  aria-label="Сменить тему"
+                  onClick={(e) =>
+                    revealTheme(e, () => m.setDarkMode(!m.darkMode))
+                  }
+                >
+                  <span key={String(m.darkMode)} className="theme-icon">
+                    {m.darkMode ? <Sun /> : <Moon />}
+                  </span>
+                </button>
+              </div>
+            </header>
+            {ready && <Balance model={m} />}
+          </div>
+          {m.isUserAdmin && m.lastUndo && (
+            <button className="undo2" onClick={m.undoLastAction}>
+              <Undo2 size={17} />
+              Отменить последнее изменение
+            </button>
+          )}
+          {m.waiting ? (
+            <Shimmer />
+          ) : !ready &&
+            !Object.keys(m.schedules).length &&
+            m.tab === "TODAY" ? (
+            <div className="panel">
+              Не удалось загрузить расписание.
+              <br />
+              <button
+                className="pill"
+                onClick={() => {
+                  m.setWaiting(true);
+                  m.pullFromCloudNow();
+                }}
+              >
+                Повторить
+              </button>
+            </div>
+          ) : (
+            <AnimatePresence mode="wait">
+              <M.div
+                key={m.tab}
+                initial={{ opacity: 0, x: direction * 32, scale: 0.965 }}
+                animate={{ opacity: 1, x: 0, scale: 1 }}
+                exit={{
+                  opacity: 0,
+                  scale: 0.978,
+                  x: -16 * direction,
+                  transition: { duration: 0.125 },
+                }}
+                transition={{ duration: 0.37, ease: [0.16, 0.85, 0.25, 1] }}
+              >
+                {m.tab === "TODAY" && <Home model={m} />}
+                {m.tab === "SCHEDULE" && (
+                  <M.div
+                    key={m.calendarMonthISO}
+                    initial={{ opacity: 0.25, x: monthDirection * 42 }}
+                    transition={{ duration: 0.26, ease: "easeOut" }}
+                    animate={{ opacity: 1, x: 0 }}
+                    className="calendarPage"
+                    onTouchStart={(e) => {
+                      touch.current = [
+                        e.touches[0].clientX,
+                        e.touches[0].clientY,
+                      ];
+                    }}
+                    onTouchEnd={(e) => {
+                      const x = e.changedTouches[0].clientX - touch.current[0],
+                        y = e.changedTouches[0].clientY - touch.current[1];
+                      if (Math.abs(x) > 75 && Math.abs(x) > Math.abs(y) * 2)
+                        m.changeMonth(x < 0 ? 1 : -1);
+                    }}
+                  >
+                    <Calendar {...m} />
+                  </M.div>
+                )}
+                {m.tab === "STATS" && <Stats {...m} />}
+                {m.tab === "CLOUD" && <Archive {...m} />}
+                {m.tab === "TASKS" && m.isUserAdmin && <Rules {...m} />}
+              </M.div>
+            </AnimatePresence>
+          )}
+          <Dialogs {...m} />
+          <nav className="dock">
+            {tabs
+              .filter(([id]) => id !== "TASKS" || m.isUserAdmin)
+              .map(([id, label, Icon]) => (
+                <M.button
+                  key={id}
+                  aria-current={id === m.tab ? "page" : undefined}
+                  whileTap={{ scale: 0.91 }}
+                  onClick={() => {
+                    m.haptic();
+                    m.setTab(id);
+                  }}
+                >
+                  {id === m.tab && (
+                    <M.span layoutId="activeTab" transition={spring} />
+                  )}
+                  <Icon key={id === m.tab ? "active" : "idle"} />
+                  <b>{label}</b>
+                </M.button>
+              ))}
+          </nav>
+        </main>
+      </div>
+    </MotionConfig>
+  );
+}
+createRoot(document.getElementById("root")!).render(
+  <>
+    <Splash />
+    {DEMO ? (
+      <App />
+    ) : (
+      <Gate>
+        <App />
+      </Gate>
+    )}
+  </>,
+);

@@ -1,0 +1,11 @@
+node_modules/
+dist/
+android/out/
+android/assets/
+Duty-Demo.html
+.env*
+*.p12
+*.jks
+*.keystore
+*.apk
+sign-local/

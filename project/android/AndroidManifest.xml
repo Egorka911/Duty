@@ -1,0 +1,7 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.github.egorka911.dutymotion.preview" android:versionCode="223" android:versionName="2.2.3">
+ <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
+ <application android:allowBackup="false" android:usesCleartextTraffic="false" android:label="Duty Test" android:icon="@drawable/icon" android:hardwareAccelerated="true" android:theme="@style/ThemeDuty">
+ <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|keyboardHidden|uiMode">
+ <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+ </activity></application>
+</manifest>

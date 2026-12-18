@@ -1,0 +1,41 @@
+name: Duty Test
+on:
+  push:
+    branches: [develop, 'work/**']
+  pull_request:
+    branches: [develop]
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: project
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+          export TOOLS="$ANDROID_HOME/build-tools/35.0.0" PLATFORM="$ANDROID_HOME/platforms/android-35/android.jar"
+          bash preview.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Duty-Test
+          path: |
+            project/android/out/Duty-Test.apk
+            project/Duty-Demo.html
+          if-no-files-found: error
+          retention-days: 7

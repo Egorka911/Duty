@@ -1,0 +1,249 @@
+import { useEffect, useRef, useState } from "react";
+import {
+  SUPA_URL,
+  SUPA_KEY,
+  ROOM_CODE,
+  tg,
+  currentTelegramId,
+} from "./connection";
+import { storage } from "./storage";
+
+export function useSync(p) {
+  const {
+    members,
+    taskTemplates,
+    schedules,
+    logs,
+    backups,
+    revision,
+    setLastUndo,
+    setCloudStatus: status,
+    setWaiting,
+    setOffline,
+    setPendingSync,
+  } = p;
+  const key = "duty21." + ROOM_CODE + "." + currentTelegramId;
+  const [isUserAdmin, grant] = useState(DEMO);
+  const [conflict, mark] = useState(false);
+  const draft = useRef(undefined),
+    version = useRef(""),
+    busy = useRef(false),
+    authorized = useRef(DEMO),
+    blocked = useRef(false);
+  if (draft.current === undefined) {
+    try {
+      const value = JSON.parse(storage.getItem(key) || "null");
+      draft.current =
+        value?.base &&
+        value.state?.schedules &&
+        Array.isArray(value.state.members)
+          ? value
+          : null;
+    } catch {
+      draft.current = null;
+    }
+  }
+  function apply(st) {
+    if (!st?.schedules || !Array.isArray(st.members))
+      throw Error("Invalid snapshot");
+    const next = Object.fromEntries(
+      Object.entries(st.schedules).map(([d, v]) => [
+        d,
+        {
+          ...v,
+          slots: v.slots || [],
+          batteryDutyIds: [...new Set(v.batteryDutyIds || [])],
+        },
+      ]),
+    );
+    revision.current++;
+    setLastUndo(null);
+    p.setMembers(st.members);
+    p.setSchedules(next);
+    if (Array.isArray(st.taskTemplates)) p.setTaskTemplates(st.taskTemplates);
+    p.setLogs(
+      [...new Map((st.logs || []).map((l) => [l.id, l])).values()].slice(
+        0,
+        100,
+      ),
+    );
+    p.setBackups(st.backups || []);
+  }
+  const request = (body) =>
+    fetch(
+      SUPA_URL +
+        (window.DutyNative
+          ? "/functions/v1/duty-mobile"
+          : "/functions/v1/duty-access"),
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", apikey: SUPA_KEY },
+        body: JSON.stringify({
+          action: "save",
+          ...body,
+          initData: tg?.initData,
+          session: window.DutyNative?.token(),
+        }),
+        signal: AbortSignal.timeout?.(16000),
+      },
+    );
+  function persist(item) {
+    draft.current = item;
+    storage.setItem(key, JSON.stringify(item));
+    setPendingSync(!!item);
+  }
+  async function flush() {
+    if (!authorized.current || busy.current || blocked.current) return false;
+    busy.current = true;
+    try {
+      while (draft.current) {
+        const item = draft.current;
+        status("Сохранение…");
+        const result = await request(item);
+        if (result.status === 409) {
+          blocked.current = true;
+          mark(true);
+          status("График изменён на другом устройстве");
+          return false;
+        }
+        if (result.status === 403) {
+          grant(false);
+          authorized.current = false;
+          status("Заново откройте приложение в Telegram");
+          return false;
+        }
+        if (!result.ok) throw Error();
+        const saved = await result.json();
+        if (!saved.updated_at) throw Error();
+        version.current = saved.updated_at;
+        persist(
+          draft.current === item
+            ? null
+            : { ...draft.current, base: version.current },
+        );
+      }
+      setOffline(false);
+      status("Синхронизировано");
+      return true;
+    } catch {
+      setOffline(true);
+      status("Черновик на устройстве");
+      return false;
+    } finally {
+      busy.current = false;
+    }
+  }
+  async function pushToCloudNow(overrides = {}) {
+    if (!isUserAdmin) return false;
+    if (!Object.keys(overrides).length) return DEMO || pullFromCloudNow();
+    revision.current++;
+    if (
+      !overrides.undo &&
+      (overrides.members || overrides.taskTemplates || overrides.schedules)
+    )
+      setLastUndo({ members, taskTemplates, schedules });
+    if (DEMO) {
+      status("Демо · сохранено локально");
+      return true;
+    }
+    const state = { members, taskTemplates, schedules, logs, backups };
+    for (const k of Object.keys(state))
+      if (overrides[k] != null) state[k] = overrides[k];
+    persist({ base: draft.current?.base || version.current, state });
+    return flush();
+  }
+  const loading = useRef(false);
+  async function pullFromCloudNow(silent = false, discard = false) {
+    if (DEMO) {
+      setWaiting(false);
+      status("Демо · тестовые данные");
+      return;
+    }
+    if (loading.current || busy.current) return;
+    loading.current = true;
+    const rev = revision.current;
+    try {
+      const auth = await request({ action: "status" });
+      if (!auth.ok) throw Error();
+      const role = (await auth.json()).status;
+      authorized.current = role === "owner";
+      if (!authorized.current && role !== "approved") return location.reload();
+      grant(authorized.current && !!draft.current?.base);
+      if (draft.current && !discard) {
+        if (authorized.current) await flush();
+        else status("Черновик ждёт входа в Telegram");
+        return;
+      }
+      const r = await request({ action: "read" });
+      if (r.status === 403 || r.status === 401) return location.reload();
+      if (!r.ok) throw Error();
+      const row = (await r.json())[0];
+      if (rev !== revision.current || busy.current) return;
+      if (!row?.updated_at) throw Error();
+      grant(authorized.current);
+      if (discard || version.current !== row.updated_at) {
+        apply(row.state_json);
+        version.current = row.updated_at;
+        storage.setItem("duty21Cached", "1");
+        if (discard) {
+          persist(null);
+          mark(false);
+          blocked.current = false;
+        }
+      }
+      setOffline(false);
+      status("Синхронизировано");
+    } catch {
+      setOffline(true);
+      status("Автономный режим");
+    } finally {
+      loading.current = false;
+      setWaiting(false);
+    }
+  }
+  function exportDraft() {
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(
+      new Blob([JSON.stringify(draft.current)], { type: "application/json" }),
+    );
+    link.download = "Duty-draft.json";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+  }
+  function discardDraft() {
+    if (
+      confirm(
+        "Загрузить общий график и удалить местный черновик? Сначала можно скачать копию.",
+      )
+    )
+      return pullFromCloudNow(false, true);
+  }
+  useEffect(() => {
+    if (!DEMO && draft.current?.state) {
+      apply(draft.current.state);
+      setPendingSync(true);
+    }
+    pullFromCloudNow();
+    if (DEMO) return;
+    const refresh = () => pullFromCloudNow(true);
+    const interval = setInterval(refresh, 60000);
+    const visible = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    document.addEventListener("visibilitychange", visible);
+    window.addEventListener("online", refresh);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", visible);
+      window.removeEventListener("online", refresh);
+    };
+  }, []);
+  return {
+    pushToCloudNow,
+    pullFromCloudNow,
+    isUserAdmin,
+    conflict,
+    discardDraft,
+    exportDraft,
+  };
+}
