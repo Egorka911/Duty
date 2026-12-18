@@ -1,3 +1,5 @@
+import { ChevronLeft, ChevronRight, NotebookPen, ShieldCheck, UserRoundMinus } from "lucide-react";
+import { PlanLink } from "./Planner";
 import React from "react";
 export default function Calendar(props) {
   const {
@@ -52,7 +54,7 @@ export default function Calendar(props) {
               onClick={() => changeMonth(-1)}
               className="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-extrabold"
             >
-              ◀
+              <ChevronLeft size={18} />
             </button>
             <div className="text-center">
               <div className="text-sm font-extrabold uppercase tracking-wide capitalize text-indigo-700 dark:text-indigo-400">
@@ -70,7 +72,7 @@ export default function Calendar(props) {
               onClick={() => changeMonth(1)}
               className="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-extrabold"
             >
-              ▶
+              <ChevronRight size={18} />
             </button>
           </div>
 
@@ -90,7 +92,7 @@ export default function Calendar(props) {
                   return (
                     <div
                       key={idx}
-                      className="h-12 rounded-xl bg-slate-50/50 dark:bg-slate-900/30"
+                      className="h-14 rounded-xl bg-slate-50/50 dark:bg-slate-900/30"
                     />
                   );
                 const dayData = schedules[cell.iso];
@@ -99,7 +101,7 @@ export default function Calendar(props) {
                   dayData?.slots?.filter((s) => s.memberId).length || 0;
                 const hasHoles = totalSlots > 0 && assignedCount < totalSlots;
                 const hasBat = (dayData?.batteryDutyIds?.length || 0) > 0;
-                const hasNote = !!dayData?.note;
+                const hasPlan = !!dayData?.note || !!dayData?.planner?.length;
                 const isToday = cell.iso === todayISO;
                 const isSelected =
                   cell.iso === selectedDayISO && dayFilterMode === "SINGLE_DAY";
@@ -114,13 +116,18 @@ export default function Calendar(props) {
                       })
                     }
                     aria-current={isToday ? "date" : undefined}
-                    aria-label={formatRuDate(cell.iso)}
+                    aria-label={[
+                      formatRuDate(cell.iso),
+                      hasPlan && "Есть план",
+                      hasBat && "Наряд",
+                      hasAbsence && "Есть отсутствующие",
+                    ].filter(Boolean).join(", ")}
                     onClick={() => {
                       haptic("light");
                       setQuickViewDate(cell.iso);
                       setSelectedDayISO(cell.iso);
                     }}
-                    className={`${idx % 7 > 4 ? "weekend" : ""} h-12 rounded-xl border p-1 flex flex-col items-center justify-between transition relative ${hasHoles ? "dot-hole" : ""} ${
+                    className={`${idx % 7 > 4 ? "weekend" : ""} h-14 rounded-xl border p-1 flex flex-col items-center justify-between transition relative ${hasHoles ? "dot-hole" : ""} ${
                       isSelected
                         ? "border-2 border-indigo-600 bg-indigo-50 dark:bg-indigo-950"
                         : isToday
@@ -130,63 +137,17 @@ export default function Calendar(props) {
                             : "border-slate-200 bg-white dark:bg-slate-800/80 dark:border-slate-800"
                     }`}
                   >
-                    <div className="flex items-center gap-0.5 text-xs">
+                    <div className="dayMarkers text-xs">
                       <span
                         className={`font-extrabold ${isToday ? "text-amber-700 dark:text-amber-300" : ""}`}
                       >
                         {cell.dayNum}
                       </span>
-                      {hasBat && (
-                        <span className="text-[9px]">
-                          <svg
-                            width="17"
-                            height="17"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="1.9"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            aria-hidden="true"
-                          >
-                            <path d="M12 2L21 6V12Q21 18 12 22Q3 18 3 12V6Z" />
-                          </svg>
-                        </span>
-                      )}
-                      {hasNote && (
-                        <span className="text-[9px]">
-                          <svg
-                            width="17"
-                            height="17"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="1.9"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            aria-hidden="true"
-                          >
-                            <path d="M4 20L5 15L17 3L21 7L9 19ZM14 6L18 10" />
-                          </svg>
-                        </span>
-                      )}
-                      {hasAbsence && (
-                        <span className="text-[9px]">
-                          <svg
-                            width="17"
-                            height="17"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="1.9"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            aria-hidden="true"
-                          >
-                            <path d="M5 5L19 19M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12" />
-                          </svg>
-                        </span>
-                      )}
+                      <span className="daySymbols" aria-hidden="true">
+                        {hasBat && <ShieldCheck />}
+                        {hasPlan && <NotebookPen />}
+                        {hasAbsence && <UserRoundMinus />}
+                      </span>
                     </div>
                     {totalSlots > 0 ? (
                       <span
@@ -414,6 +375,7 @@ export default function Calendar(props) {
                 )}
               </div>
 
+              {day.planner?.length > 0 && <PlanLink model={props} date={day.date} />}
               {day.note && (
                 <div className="p-2 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 text-[11px] font-bold text-amber-900 dark:text-amber-200">
                   📝 {day.note}

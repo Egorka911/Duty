@@ -72,36 +72,21 @@ export function Splash() {
 export function Atmosphere() {
   return (
     <div className="air" aria-hidden="true">
-      <div className="plume" />
-      <div className="plume tail" />
-      <svg viewBox="0 0 500 920" preserveAspectRatio="none">
+      <svg viewBox="0 0 500 920" preserveAspectRatio="xMidYMid slice" fill="none" stroke="currentColor">
         <defs>
-          <linearGradient id="silk" x1="0" x2="1" y1="0" y2=".6">
-            <stop stopColor="#69ddff" stopOpacity=".03" />
-            <stop offset=".35" stopColor="#79c6ff" stopOpacity=".43" />
-            <stop offset=".62" stopColor="#fff" stopOpacity=".82" />
-            <stop offset=".79" stopColor="#989eff" stopOpacity=".32" />
-            <stop offset="1" stopColor="#d9b8ff" stopOpacity=".22" />
-          </linearGradient>
-          <g id="ribbon">
-            <path
-              fill="url(#silk)"
-              d="M-50 330C145 439 242 48 561 70L565 253C298 115 205 570 -51 359Z"
-            />
-            {Array.from({ length: 15 }, (_, i) => (
+          <g id="contours">
+            {Array.from({ length: 22 }, (_, i) => (
               <path
                 key={i}
-                d={`M-50 ${329 + i * 2}C145 ${439 + i * 9} 242 ${48 + i * 4} 561 ${70 + i * 11}`}
-                fill="none"
-                stroke="#fff"
-                opacity={i === 0 ? 0.8 : 0.33 - i * 0.019}
-                strokeWidth={i === 0 ? 2 : 1}
+                strokeWidth={i % 5 === 0 ? 1.4 : 0.7}
+                transform={`translate(${i * 4} ${i * 11})`}
+                d="M-180 232C-22 252 96 186 122 95S255 87 312 19S367 -79 538 -32"
               />
             ))}
           </g>
         </defs>
-        <use href="#ribbon" />
-        <use href="#ribbon" transform="translate(500 940) rotate(180)" />
+        <use href="#contours" />
+        <use href="#contours" transform="translate(500 920) rotate(180)" />
       </svg>
     </div>
   );

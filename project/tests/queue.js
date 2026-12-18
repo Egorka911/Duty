@@ -1,3 +1,4 @@
+import "./planner";
 import { addDaysISO } from "../src/dates";
 import { distribution, countDay } from "../src/distribution";
 const runScheduleGenerator = (...args) =>

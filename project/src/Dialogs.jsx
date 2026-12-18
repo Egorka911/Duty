@@ -1,3 +1,4 @@
+import { PlanLink } from "./Planner";
 import { Moves, Count } from "./MotionKit";
 import React from "react";
 export default function Dialogs(props) {
@@ -103,6 +104,7 @@ export default function Dialogs(props) {
               </button>
             </div>
 
+            <PlanLink model={props} date={quickViewDate} />
             {schedules[quickViewDate]?.note && (
               <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 text-xs font-bold text-amber-900 dark:text-amber-200">
                 📝 {schedules[quickViewDate].note}

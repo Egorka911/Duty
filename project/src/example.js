@@ -15,5 +15,42 @@ export function example(today, team) {
     );
     days[date] = { date, slots, batteryDutyIds: [] };
   }
+  days[today].planner = [
+    {
+      id: "reading",
+      kind: "lesson",
+      start: "08:30",
+      end: "10:00",
+      title: "Топографические карты",
+      teacher: "А. В. Горин",
+      place: "Аудитория 214",
+    },
+    {
+      id: "sport",
+      kind: "lesson",
+      start: "10:15",
+      end: "11:45",
+      title: "Командная эстафета",
+      teacher: "В. Н. Полевой",
+      place: "Спортзал",
+    },
+    {
+      id: "maps",
+      kind: "task",
+      title: "Подготовить карты к занятию",
+      memberId: String(team[0].id),
+      done: false,
+    },
+    { id: "shoes", kind: "note", title: "В спортзал взять сменную обувь." },
+  ];
+  days[addDaysISO(today, 1)].planner = [
+    {
+      id: "books",
+      kind: "task",
+      title: "Вернуть учебники в библиотеку",
+      memberId: String(team[1].id),
+      done: false,
+    },
+  ];
   return days;
 }

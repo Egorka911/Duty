@@ -1,3 +1,4 @@
+import { changeEntry } from "./planData";
 import { useSync } from "./useSync";
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { distribution, countDay, validateSchedule } from "./distribution";
@@ -88,6 +89,12 @@ export function useDuty() {
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
   });
   const [selectedDayISO, setSelectedDayISO] = useState(() => toISO(new Date()));
+  const [planDate, setPlanDate] = useState(todayISO);
+  function openPlanner(date) {
+    setPlanDate(date);
+    setQuickViewDate(null);
+    setTab("PLANNER");
+  }
   const [dayFilterMode, setDayFilterMode] = useState("ALL_MONTH");
   const [showOnlyUnassigned, setShowOnlyUnassigned] = useState(false);
   const [quickViewDate, setQuickViewDate] = useState(null);
@@ -954,7 +961,12 @@ export function useDuty() {
     if (!isUserAdmin) return;
     const nextSchedules = {
       ...schedules,
-      [dateStr]: { date: dateStr, batteryDutyIds: [], slots: [] },
+      [dateStr]: {
+        ...schedules[dateStr],
+        date: dateStr,
+        batteryDutyIds: [],
+        slots: [],
+      },
     };
     executeWithCascadeCheck(
       dateStr,
@@ -964,7 +976,7 @@ export function useDuty() {
       "CLEAR",
       {
         title: `🗑 Очистить сутки ${formatRuDate(dateStr)}?`,
-        message: `Все задачи и наряды на ${dateStr} будут сняты.`,
+        message: `Дежурства и наряды на ${dateStr} будут сняты. Занятия, заметки и поручения останутся.`,
         confirmLabel: "Да, очистить",
       },
       () => showToast("Сутки очищены", true),
@@ -1370,6 +1382,21 @@ export function useDuty() {
     showToast("Структура скопирована");
   };
 
+  function saveEntry(previous, next) {
+    if (!isUserAdmin) throw Error("Нет прав на редактирование.");
+    const updated = changeEntry(schedules, members, previous, next);
+    const { date, item } = next || previous;
+    const label = { lesson: "Занятие", task: "Поручение", note: "Заметка" };
+    const action = !next ? "Удалено" : previous ? "Изменено" : "Добавлено";
+    const { nextLogs } = createLogAndBackup(
+      label[item.kind],
+      action + " · " + date + " · " + item.title.slice(0, 60),
+    );
+    setSchedules(updated);
+    pushToCloudNow({ schedules: updated, logs: nextLogs });
+    showToast(action);
+  }
+
   const saveDayNote = () => {
     if (!isUserAdmin) return;
     if (!noteModalDate) return;
@@ -1434,7 +1461,7 @@ export function useDuty() {
     setConfirmDialog({
       title: "⚠ Сбросить всё?",
       message:
-        "Будет создан бэкап, затем очищены график, заметки и журнал. Шаблоны и бойцы сохранятся.",
+        "Будет создан бэкап, затем очищены график, занятия, поручения, заметки и журнал. Шаблоны и бойцы сохранятся.",
       confirmLabel: "Сбросить",
       onConfirm: () => {
         const snap = {
@@ -1840,6 +1867,10 @@ export function useDuty() {
 
   return {
     enable,
+    openPlanner,
+    planDate,
+    setPlanDate,
+    saveEntry,
     HighlightText,
     SQUAD_BADGE,
     STATUS_INFO,

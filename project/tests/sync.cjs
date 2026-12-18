@@ -100,7 +100,11 @@ global.fetch = async (url, opts) => {
   assert.deepEqual(p.schedules, {});
   assert.equal(p.logs.length, 100);
   assert.equal(p.logs[0].id, "latest");
-  const next = { today: { slots: [], note: "test" } };
+  const planner = [
+    { id: "n", kind: "note", title: "Заметка" },
+    { id: "t", kind: "task", title: "Книги", memberId: "a", done: true },
+  ];
+  const next = { today: { slots: [], note: "test", planner } };
   await view().pushToCloudNow({ schedules: next });
   assert.ok(p.pendingSync);
   failure = false;
@@ -109,6 +113,8 @@ global.fetch = async (url, opts) => {
   effect();
   await new Promise((r) => setTimeout(r, 25));
   assert.equal(remote.state_json.schedules.today.note, "test");
+  assert.deepEqual(remote.state_json.schedules.today.planner, planner);
+  assert.deepEqual(p.schedules.today.planner, planner);
   assert.ok(!p.pendingSync);
   remote.updated_at = "other";
   await view().pushToCloudNow({ schedules: {} });
