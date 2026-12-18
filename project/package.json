@@ -1,6 +1,6 @@
 {
   "name": "duty-motion",
-  "version": "4.0.2",
+  "version": "4.0.3",
   "description": "",
   "scripts": {
     "build": "tsc && node build.mjs",

@@ -37,6 +37,8 @@ global.fetch = async (url, { method, body }) => {
       return json([]);
     }
     if (method === "PATCH") {
+      if (JSON.parse(body).member_id === "used")
+        return json({ code: "23505" }, { status: 409 });
       if (users[id].is_editor) return json([]);
       users[id].status = JSON.parse(body).status;
     }
@@ -49,7 +51,7 @@ global.fetch = async (url, { method, body }) => {
   return json([
     {
       updated_at: version,
-      state_json: { members: [], schedules: {}, backups: [1], logs: [1] },
+      state_json: { members: u.searchParams.get("select")==="state_json" ? [{id:"used"}] : [], schedules: {}, backups: [1], logs: [1] },
     },
   ]);
 };
@@ -92,6 +94,9 @@ const call = (initData, action, args = {}) =>
   const approve = { target: "2", decision: "approved" };
   assert.equal((await call(viewer, "decide", approve)).status, 403);
   assert.equal((await call(admin, "decide", approve)).status, 200);
+  assert.equal((await call(admin, "bind", {
+    input: {target:"2", memberId:"used", role:"cadet"}
+  })).status, 409);
   assert.deepEqual(
     (await (await call(viewer, "read")).json())[0].state_json.logs,
     [],

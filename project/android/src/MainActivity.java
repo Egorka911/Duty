@@ -55,7 +55,21 @@ public final class MainActivity extends Activity {
   @JavascriptInterface public void darkBars(final boolean dark){
    runOnUiThread(new Runnable(){public void run(){
     int color=dark?0xff0c121c:0xfff4f8ff;
-    getWindow().setStatusBarColor(color);getWindow().setNavigationBarColor(color);
+    getWindow().getDecorView().setBackgroundColor(color);
+    web.setBackgroundColor(color);
+    if(Build.VERSION.SDK_INT<35){
+     getWindow().setStatusBarColor(color);
+     getWindow().setNavigationBarColor(color);
+    }
+    if(Build.VERSION.SDK_INT>=30){
+     WindowInsetsController c=getWindow().getInsetsController();
+     if(c!=null){
+      int mask=WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+              |WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+      c.setSystemBarsAppearance(dark?0:mask,mask);
+      return;
+     }
+    }
     View v=getWindow().getDecorView();
     int flags=View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
     v.setSystemUiVisibility((v.getSystemUiVisibility()&~flags)|(dark?0:flags));

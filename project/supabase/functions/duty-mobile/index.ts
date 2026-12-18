@@ -45,9 +45,13 @@ async function db(path: string, method = "GET", body?: unknown) {
     },
     body: body ? JSON.stringify(body) : undefined,
   });
+  if (r.status === 409 && method === "PATCH" && path.startsWith(acl + "?") &&
+      (await r.json().catch(() => null))?.code === "23505")
+    throw new ProfileConflict();
   if (!r.ok) throw Error();
   return r.json();
 }
+class ProfileConflict extends Error {}
 Deno.serve(async (req) => {
   const headers = {
     "Access-Control-Allow-Origin":
@@ -107,7 +111,7 @@ Deno.serve(async (req) => {
     const account = (
       await db(
         acl +
-          "?select=status,is_editor,member_id,duty_role,notify&telegram_id=eq." +
+          "?select=status,is_editor,member_id,duty_role,notify,notify_room&telegram_id=eq." +
           user.id,
       )
     )[0];
@@ -154,7 +158,7 @@ Deno.serve(async (req) => {
           status,
           memberId: account?.member_id,
           role: admin ? "owner" : account?.duty_role || "cadet",
-          notify: account?.notify,
+          notify: account?.notify && account.notify_room === decodeURIComponent(room),
         });
       if (!admin && status !== "approved") return reply(403);
       const [row] = await db(
@@ -217,7 +221,8 @@ Deno.serve(async (req) => {
       },
     );
     return rows.length === 1 ? reply(200, rows[0]) : reply(409);
-  } catch {
+  } catch (error) {
+    if (error instanceof ProfileConflict) return reply(409);
     return reply(500);
   }
 });

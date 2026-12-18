@@ -115,7 +115,7 @@ export function Gate({ children }) {
         <div className="gateIcon">
           {state === "pending" ? <Shield /> : <Mark />}
         </div>
-        <b>Duty · {DUTY_CLIENT.version ?? "4.0.2"}</b>
+        <b>Duty · {DUTY_CLIENT.version ?? "4.0.3"}</b>
         <h1>{title}</h1>
         <p>{desc}</p>
         {["error", "browser", "expired"].includes(state) && <Offline />}
@@ -157,8 +157,10 @@ export function Binding({ model: m, user: r, refresh = null }) {
           if (refresh) await refresh();
           await m.pullFromCloudNow();
           m.showToast("Привязка сохранена");
-        } catch {
-          m.showToast("Проверьте доступ и привязку курсанта");
+        } catch (error) {
+          m.showToast(error.message === "409"
+            ? "Курсант уже привязан к другому пользователю"
+            : "Проверьте доступ и привязку курсанта");
         }
       }}
     >

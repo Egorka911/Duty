@@ -39,7 +39,7 @@ Deno.serve(async (req) => {
   }
   try {
     const users = await db(
-      "duty_access_v21?select=telegram_id,member_id,last_history_id&notify=eq.true&status=eq.approved&member_id=not.is.null",
+      "duty_access_v21?select=telegram_id,member_id,last_history_id&notify_room=eq." + room + "&notify=eq.true&status=eq.approved&member_id=not.is.null",
     );
     if (!users.length) return Response.json({ sent: 0 });
     const now = new Date(),
@@ -52,7 +52,7 @@ Deno.serve(async (req) => {
     async function prior(cursor) {
       if (cursor === current.id) return null;
       const filter = cursor
-        ? "&id=eq." + cursor
+        ? "&id=lte." + cursor + "&order=id.desc&limit=1"
         : "&id=lt." + current.id + "&order=id.desc&limit=1";
       if (!snapshots.has(filter))
         snapshots.set(
@@ -76,9 +76,11 @@ Deno.serve(async (req) => {
         encodeURIComponent(chat) +
         "&member_id=eq." +
         encodeURIComponent(id) +
-        "&notify=eq.true";
+        "&notify=eq.true&notify_room=eq." + room;
       const previous = await prior(u.last_history_id);
       const messages = events(now, current.snapshot, id, previous);
+      if (u.last_history_id && u.last_history_id !== current.id && !previous)
+        messages.push(["schedule", "История обновилась. Проверьте расписание и поручения в Duty."]);
       let retry = false;
       for (const [kind, text] of messages) {
         const event_key =
@@ -98,13 +100,14 @@ Deno.serve(async (req) => {
               signal: AbortSignal.timeout(6000),
             },
           );
-          if (r.status === 403) {
+          const response = await r.json().catch(() => null);
+          if (r.status === 403 ||
+              (r.status === 400 && /chat not found/i.test(response?.description || ""))) {
             await db(account, "PATCH", { notify: false });
             failed++;
-            retry = true;
             return;
           }
-          if (!r.ok || !(await r.json()).ok) throw Error();
+          if (!r.ok || !response?.ok) throw Error();
           sent++;
         } catch {
           failed++;

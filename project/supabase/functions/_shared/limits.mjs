@@ -6,7 +6,7 @@ export const countDay = (day, id) =>
   (day?.slots || []).filter((s) => s.memberId === id && !s.isPenalty).length;
 export function special(d, rules = {}) {
   if (rules.holidays?.includes(d)) return "holiday";
-  return [0, 6].includes(new Date(d + "T12:00").getDay())
+  return [0, 6].includes(new Date(d + "T12:00Z").getUTCDay())
     ? "weekend"
     : "weekday";
 }

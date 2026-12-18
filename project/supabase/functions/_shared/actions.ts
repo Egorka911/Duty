@@ -46,6 +46,7 @@ export async function actions({
     if (input.enabled === true && !account.member_id) return reply(400);
     await db(acl + "?telegram_id=eq." + user.id, "PATCH", {
       notify: input.enabled === true,
+      notify_room: input.enabled === true ? decodeURIComponent(room) : null,
     });
     return reply(200);
   }
