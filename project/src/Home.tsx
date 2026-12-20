@@ -1,3 +1,4 @@
+import { MemberCard } from "./Reports";
 import { Dashboard } from "./Dashboard";
 import { PlanLink } from "./Planner";
 import { Crystal } from "./Crystal";
@@ -137,7 +138,19 @@ function Details({
 }) {
   const person = m.getMember(slot.memberId),
     Icon = glyph(slot.title);
+  const [card, setCard] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
+  const back = useRef<HTMLButtonElement>(null);
+  const launch = useRef<HTMLButtonElement>(null);
+  const flip = (open: boolean) => {
+    setCard(open);
+    requestAnimationFrame(() => {
+      const button = open ? back.current : launch.current;
+      button?.focus({ preventScroll: true });
+      if (open) dialog.current?.querySelector(".detail")?.scrollTo(0, 0);
+      else button?.scrollIntoView({ block: "nearest" });
+    });
+  };
   useEffect(() => {
     const node = dialog.current!;
     node.showModal();
@@ -167,10 +180,10 @@ function Details({
     <dialog
       ref={dialog}
       className="dialog2"
-      aria-label="Детали назначения"
+      aria-label={card ? "Карточка бойца" : "Детали назначения"}
       onCancel={(e) => {
         e.preventDefault();
-        close();
+        card ? flip(false) : close();
       }}
     >
       <M.div
@@ -186,7 +199,7 @@ function Details({
         animate={{ y: 0 }}
         exit={{ y: "100%", transition: { duration: 0.21 } }}
         transition={spring}
-        drag="y"
+        drag={card ? false : "y"}
         dragConstraints={{ top: 0, bottom: 0 }}
         dragElastic={{ top: 0, bottom: 0.6 }}
         dragListener={true}
@@ -209,52 +222,82 @@ function Details({
             <X size={20} />
           </button>
         </div>
-        {person && (
+        {card && person ? (
           <>
-            <h3>{slot.reason ? "Почему выбран" : "Нагрузка до назначения"}</h3>
-            <dl>
-              {[
-                [CalendarDays, "Смен за 30 дней", total],
-                [Bed, "Дней отдыха", rest === 30 ? "30+" : rest],
-                [ClipboardList, "Таких задач", same],
-              ].map(([Sym, text, num]: any) => (
-                <div key={text}>
-                  <dt>
-                    <Sym size={20} />
-                    {text}
-                  </dt>
-                  <dd>{num}</dd>
-                </div>
-              ))}
-            </dl>
+            <button
+              type="button"
+              className="secondary"
+              ref={back}
+              onClick={() => flip(false)}
+            >
+              ← К назначению
+            </button>
+            <div className="suite">
+              <MemberCard model={m} id={String(person.id)} />
+            </div>
+          </>
+        ) : (
+          <>
+            {person && (
+              <>
+                <h3>
+                  {slot.reason ? "Почему выбран" : "Нагрузка до назначения"}
+                </h3>
+                <dl>
+                  {[
+                    [CalendarDays, "Смен за 30 дней", total],
+                    [Bed, "Дней отдыха", rest === 30 ? "30+" : rest],
+                    [ClipboardList, "Таких задач", same],
+                  ].map(([Sym, text, num]: any) => (
+                    <div key={text}>
+                      <dt>
+                        <Sym size={20} />
+                        {text}
+                      </dt>
+                      <dd>{num}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </>
+            )}
+            <div className="basis">
+              <Star size={19} />
+              <span>
+                {slot.isPenalty
+                  ? "Штрафная задача не влияет на очередь"
+                  : slot.reason?.split(" · ")[0] ||
+                    (person
+                      ? slot.isManual
+                        ? "Ручное назначение"
+                        : "Причина не сохранена для этой смены"
+                      : slot.unassignedReason || "Ожидает назначения")}
+              </span>
+            </div>
+            {slot.reason?.includes("поправка") && (
+              <small>
+                {slot.reason.split(" · ").find((s) => s.includes("поправка"))}
+              </small>
+            )}
+            {person && (
+              <button
+                className="secondary"
+                type="button"
+                ref={launch}
+                onClick={() => flip(true)}
+              >
+                Открыть карточку бойца
+              </button>
+            )}
+            {m.isUserAdmin && (
+              <button className="secondary" onClick={edit}>
+                Изменить назначение
+              </button>
+            )}
+            <button className="primary" onClick={close}>
+              Понятно
+            </button>
           </>
         )}
-        <div className="basis">
-          <Star size={19} />
-          <span>
-            {slot.isPenalty
-              ? "Штрафная задача не влияет на очередь"
-              : slot.reason?.split(" · ")[0] ||
-                (person
-                  ? slot.isManual
-                    ? "Ручное назначение"
-                    : "Причина не сохранена для этой смены"
-                  : slot.unassignedReason || "Ожидает назначения")}
-          </span>
-        </div>
-        {slot.reason?.includes("поправка") && (
-          <small>
-            {slot.reason.split(" · ").find((s) => s.includes("поправка"))}
-          </small>
-        )}
-        {m.isUserAdmin && (
-          <button className="secondary" onClick={edit}>
-            Изменить назначение
-          </button>
-        )}
-        <button className="primary" onClick={close}>
-          Понятно
-        </button>
       </M.section>
     </dialog>
   );

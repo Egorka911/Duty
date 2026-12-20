@@ -131,14 +131,10 @@ export function RuleOptions({ model: m }) {
 }
 export function Team({ model: m }) {
   const [id, pick] = useState("");
-  const p = m.members.find((v) => String(v.id) === id);
-  const days = Object.keys(m.schedules).sort();
   const status = (v) =>
     inAbsence(v, m.todayISO)
       ? "Отсутствуют"
       : m.STATUS_INFO[v.status]?.label || "Другие";
-  const tasks = board(m.schedules, id, "");
-  const duty = days.filter((d) => m.jobs(m.schedules[d], id).length);
   return (
     <details className="suite glass">
       <summary>Личный состав · {m.members.length}</summary>
@@ -161,6 +157,21 @@ export function Team({ model: m }) {
           </option>
         ))}
       </select>
+      <MemberCard model={m} id={id} />
+    </details>
+  );
+}
+export function MemberCard({ model: m, id }) {
+  const p = m.members.find((v) => String(v.id) === id);
+  const days = Object.keys(m.schedules).sort();
+  const status = (v) =>
+    inAbsence(v, m.todayISO)
+      ? "Отсутствуют"
+      : m.STATUS_INFO[v.status]?.label || "Другие";
+  const tasks = board(m.schedules, id, "");
+  const duty = days.filter((d) => m.jobs(m.schedules[d], id).length);
+  return (
+    <>
       {p && (
         <article key={id}>
           <b>
@@ -249,7 +260,7 @@ export function Team({ model: m }) {
           )}
         </article>
       )}
-    </details>
+    </>
   );
 }
 function excel(rows) {
