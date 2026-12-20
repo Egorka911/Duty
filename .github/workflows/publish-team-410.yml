@@ -1,0 +1,25 @@
+name: Publish Duty Team 4.1.0
+on:
+  push:
+    branches: [main]
+    paths: ['Duty-Team-4.1.0.apk']
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify and publish signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          apk=Duty-Team-4.1.0.apk
+          echo "fc5841c2cb156cbd36cef05b88bbe5bf1183ba57d5fcfcae761385f8b797d089  $apk" | sha256sum -c -
+          gh release create team-v4.1.0 "$apk" --target "$GITHUB_SHA" --title "Duty Team 4.1.0" --notes "Прогноз на 30 дней, подбор замен, история с авторами, совместное редактирование и обновлённый экран дня. В разделе «План» можно загрузить фото, PDF или XLSX. Проверяйте распознанные строки перед сохранением. Установите поверх Duty Team 3.0.2. Перед изменением графика обновите устройства редакторов."
+          gh release download team-v4.1.0 --pattern "$apk" --dir "$RUNNER_TEMP"
+          cmp "$apk" "$RUNNER_TEMP/$apk"

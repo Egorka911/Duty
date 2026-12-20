@@ -493,7 +493,7 @@ self.onmessage = async ({ data: { pixels, width, height } }) => {
     const core = await TesseractCore();
     core.FS.writeFile(
       "/rus.traineddata",
-      Uint8Array.from(atob(languageModel), (c) => c.charCodeAt(0)),
+      (()=>{const raw=atob(languageModel),bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);return bytes})(),
     );
     const api = new core.TessBaseAPI();
     if (api.Init("/", "rus", 1)) throw Error("model");
