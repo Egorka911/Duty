@@ -1,0 +1,25 @@
+name: Publish Duty Team 4.1.1
+on:
+  push:
+    branches: [main]
+    paths: ['Duty-Team-4.1.1.apk']
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify and publish signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          apk=Duty-Team-4.1.1.apk
+          echo "6826d7120b5ab3e6cc469428b7800af3136b4e6ea8f29b5dad83fe9182146bf8  $apk" | sha256sum -c -
+          gh release create team-v4.1.1 "$apk" --target "$GITHUB_SHA" --title "Duty Team 4.1.1" --notes "Кнопка «Открыть карточку бойца» в деталях назначения сразу показывает выбранного человека. Нажмите «К назначению», чтобы вернуться к смене."
+          gh release download team-v4.1.1 --pattern "$apk" --dir "$RUNNER_TEMP"
+          cmp "$apk" "$RUNNER_TEMP/$apk"
