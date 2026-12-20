@@ -1,6 +1,37 @@
+import { addDaysISO } from "./dates";
 import { changeEntry } from "./planData";
 export function parseRows(text, date) {
+  const monday = addDaysISO(
+    date,
+    -((new Date(date + "T12:00").getDay() + 6) % 7),
+  );
+  const days = [
+    "понедельник",
+    "вторник",
+    "среда",
+    "четверг",
+    "пятница",
+    "суббота",
+    "воскресенье",
+  ];
   return text.split(/\r?\n/).flatMap((line) => {
+    const heading = line.toLowerCase().trim();
+    const weekday = days.findIndex(
+      (day) =>
+        heading === day ||
+        heading.startsWith(day + " ") ||
+        heading.startsWith(day + ":"),
+    );
+    if (weekday >= 0) date = addDaysISO(monday, weekday);
+    const stamp = heading.match(
+      /^(?:(?:[а-я]+)\s+)?(?:(\d{4}-\d{2}-\d{2})|(\d{1,2})[./](\d{1,2})[./](\d{4}))(?:\s|$)/,
+    );
+    if (stamp)
+      date =
+        stamp[1] ||
+        [stamp[4], stamp[3].padStart(2, "0"), stamp[2].padStart(2, "0")].join(
+          "-",
+        );
     const time = line.match(
       /(\d{1,2})[:.](\d\d)\s*[-–—−\s]+\s*(\d{1,2})[:.](\d\d)/,
     );
@@ -12,9 +43,9 @@ export function parseRows(text, date) {
     let [title, teacher = "", place = ""] = rest.split(/\s*[|;]\s*|\s{2,}/);
     if (!place) {
       const where = rest.match(
-        /(?:ауд(?:итория)?\.?\s*\d+[а-я]?|каб(?:инет)?\.?\s*\d+|спортзал|зал|\d{2,4})$/iu,
+        /(?:ауд(?:итория)?\.?\s*\d+[а-я]?|каб(?:инет)?\.?\s*\d+|спортзал|(?:^|\s)зал|(?:\s{2,}|[;|]\s*)\d{2,4})$/iu,
       );
-      place = where?.[0] || "";
+      place = where?.[0].replace(/^[ |;]+/, "") || "";
       const left = rest.slice(0, where?.index).replace(/[ |;]+$/, "");
       const person = left.match(
         /(?:[А-ЯЁ][а-яё-]+\s+[А-ЯЁ]\.\s*[А-ЯЁ]\.?|[А-ЯЁ]\.\s*[А-ЯЁ]\.\s*[А-ЯЁ][а-яё-]+)$/u,

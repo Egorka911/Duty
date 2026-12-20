@@ -53,7 +53,7 @@ with sync_playwright() as pw:
     expect(p.locator("[data-theme]")).to_have_attribute("data-theme","Tactical")
     p.locator("nav").get_by_text("План",exact=True).click()
     click("Расписание по фото")
-    photo('[accept="image/*"]')
+    photo('[accept^="image/*"]')
     expect(p.locator('[name="0teacher"]')).to_have_value("Иванов И. И.",timeout=60000)
     expect(p.locator('[name="1title"]')).to_have_value("История")
     expect(p.locator(".group-lesson")).not_to_contain_text("География")

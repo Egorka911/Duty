@@ -5,3 +5,4 @@ interface Window {
   installEvent?: any;
 }
 interface Window { DutyNative?:any; DutyUpdates?:{check:()=>void}; }
+interface Window { readDutyFile?: (file: File, ocr: Function, signal: AbortSignal) => Promise<string> }

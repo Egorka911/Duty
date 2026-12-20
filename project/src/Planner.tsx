@@ -297,6 +297,7 @@ export function Planner({ model: m }: Props) {
   const [person, setPerson] = useState("");
   const [status, setStatus] = useState("");
   const [draft, edit] = useState<Draft | null>(null);
+  const swipe = useRef<number[]>([]);
   const date = m.planDate;
   const list = entries(m.schedules[date]);
   const tasks = shared
@@ -427,7 +428,27 @@ export function Planner({ model: m }: Props) {
     );
   }
   return (
-    <div className="planner">
+    <div
+      className="planner"
+      onTouchStart={(e) => {
+        swipe.current =
+          shared ||
+          draft ||
+          e.touches.length !== 1 ||
+          (e.target as HTMLElement).closest(
+            "input,textarea,select,dialog,.scrollDuty",
+          )
+            ? []
+            : [e.touches[0].clientX, e.touches[0].clientY];
+      }}
+      onTouchEnd={(e) => {
+        const [x, y] = swipe.current;
+        swipe.current = [];
+        const dx = e.changedTouches[0].clientX - x;
+        if (Math.abs(dx) > 75 && Math.abs(e.changedTouches[0].clientY - y) < 32)
+          m.setPlanDate(addDaysISO(date, dx < 0 ? 1 : -1));
+      }}
+    >
       <div className="planSwitch">
         <button aria-pressed={!shared} onClick={() => setShared(false)}>
           <CalendarDays />
@@ -490,7 +511,7 @@ export function Planner({ model: m }: Props) {
           <StudyWeek model={m} />
           <Library m={m} />
           {canEdit && <Scan m={m} />}
-          <div className="planDate">
+          <div key={date} className="planDate">
             <button
               aria-label="Предыдущий день"
               disabled={date <= dateRange.min}

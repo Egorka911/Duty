@@ -155,3 +155,10 @@ assert.equal(generate(2, 1, 1, {}, unavailable)[start].slots[0].memberId, null);
   assert.equal(ids(7, "A")[0], "one");
   console.log("Rest, repeat, exclusions, squad and holidays OK");
 }
+
+import {mergeIndependent} from "../src/merge"
+import {parseRows as week41} from "../src/scan"
+const probe=week41("Понедельник\n08:00–09:00 Тема 12\nВторник\n08:00–09:00 История", "2026-12-23")
+if(probe[0].item.title!=="Тема 12"||probe[1].date!=="2026-12-22")throw Error("week import")
+const empty41={schedules:{}},a41={schedules:{a:{planner:[1]}}},b41={schedules:{b:{planner:[2]}}}
+if(!mergeIndependent(empty41,a41,b41)?.schedules.a||mergeIndependent(empty41,a41,a41))throw Error("merge")

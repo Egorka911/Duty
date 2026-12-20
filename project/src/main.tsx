@@ -1,3 +1,5 @@
+import { Activity, Outlook, Tools } from "./Insights";
+import { storage } from "./storage";
 import { useWidget } from "./useWidget";
 import { Planner } from "./Planner";
 import {
@@ -44,6 +46,24 @@ const tabs = [
 ] as const;
 function App({ initialAccess = null }) {
   const m = useDuty(initialAccess);
+  const [compact, toggle] = React.useState(
+    storage.getItem("compact41") === "1",
+  );
+  const [order, reorder] = React.useState<string[]>(() => {
+    const ids = tabs.map((t) => String(t[0]));
+    return Array.from(
+      new Set([
+        ...(storage.getItem("nav41") || "")
+          .split(",")
+          .filter((k) => ids.includes(k)),
+        ...ids,
+      ]),
+    );
+  });
+  useEffect(() => {
+    storage.setItem("nav41", order.join(","));
+    storage.setItem("compact41", compact ? "1" : "0");
+  }, [order, compact]);
   useWidget(m);
   useFlights(m.schedules);
   const [hour, setHour] = React.useState(new Date().getHours());
@@ -68,6 +88,7 @@ function App({ initialAccess = null }) {
     <MotionConfig reducedMotion="user">
       <div
         data-theme={m.theme}
+        data-compact={compact}
         data-sky={
           hour < 6 || hour >= 22
             ? "night"
@@ -138,6 +159,7 @@ function App({ initialAccess = null }) {
               <Balance model={m} />
             )}
           </div>
+          {ready && <Activity m={m} />}
           {m.isUserAdmin && m.lastUndo && (
             <button className="undo2" onClick={m.undoLastAction}>
               <Undo2 size={17} />
@@ -201,15 +223,32 @@ function App({ initialAccess = null }) {
                   </M.div>
                 )}
                 {m.tab === "PLANNER" && <Planner model={m} />}
-                {m.tab === "STATS" && <Stats {...m} />}
-                {m.tab === "CLOUD" && <Archive {...m} />}
+                {m.tab === "STATS" && (
+                  <>
+                    <Outlook m={m} />
+                    <Stats {...m} />
+                  </>
+                )}
+                {m.tab === "CLOUD" && (
+                  <>
+                    <Tools
+                      tabs={tabs}
+                      order={order}
+                      reorder={reorder}
+                      compact={compact}
+                      toggle={toggle}
+                    />
+                    <Archive {...m} />
+                  </>
+                )}
                 {m.tab === "TASKS" && m.isUserAdmin && <Rules {...m} />}
               </M.div>
             </AnimatePresence>
           )}
           <Dialogs {...m} />
           <nav className="dock">
-            {tabs
+            {[...tabs]
+              .sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]))
               .filter(([id]) => id !== "TASKS" || m.isUserAdmin)
               .map(([id, label, Icon]) => (
                 <M.button

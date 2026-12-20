@@ -496,6 +496,7 @@ export function History({ model: m }) {
           <button key={r.id} onClick={() => fetchHistory(r.id)}>
             {new Date(r.created_at).toLocaleString("ru-RU")} ·{" "}
             {r.daily ? "Ежедневная копия" : r.summary}
+            {r.author && " · " + r.author}
           </button>
         ))}
         {m.backups.map((b) => (

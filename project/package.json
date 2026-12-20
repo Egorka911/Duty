@@ -1,6 +1,6 @@
 {
   "name": "duty-motion",
-  "version": "4.0.3",
+  "version": "4.1.0",
   "description": "",
   "scripts": {
     "build": "tsc && node build.mjs",
@@ -16,8 +16,10 @@
     "esbuild": "^0.28.2",
     "lucide-react": "^1.91.0",
     "motion": "^15.0.2",
+    "pdfjs-dist": "4.10.38",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
+    "read-excel-file": "5.8.8",
     "tailwindcss": "^3.4.17",
     "tesseract.js-core": "6.0.0"
   },

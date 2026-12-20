@@ -402,15 +402,7 @@ export function Dashboard({ model: m }) {
   const left = Math.max(
     0,
     next
-      ? Math.ceil(
-          (+new Date(
-            next.date +
-              "T" +
-              (next.date > today || time < next.start ? next.start : next.end),
-          ) -
-            +clock) /
-            60000,
-        )
+      ? Math.ceil((+new Date(next.date + "T" + next.start) - +clock) / 60000)
       : 0,
   );
   const tasks = id ? board(m.schedules, id, "open") : [];
@@ -537,10 +529,18 @@ export function Dashboard({ model: m }) {
                 <span className="countdown">
                   <Clock3 />
                   {next.date === today && next.start <= time
-                    ? "До конца"
-                    : "До начала"}{" "}
-                  {countdown(left)}
+                    ? "Сейчас идёт"
+                    : "До начала " + countdown(left)}
                 </span>
+                {upcoming[1] && (
+                  <span>
+                    Далее ·{" "}
+                    {upcoming[1].date !== today
+                      ? formatRuDate(upcoming[1].date) + " · "
+                      : ""}
+                    {upcoming[1].start} · {upcoming[1].title}
+                  </span>
+                )}
               </button>
             ) : (
               <p>Предстоящих занятий нет</p>

@@ -60,7 +60,7 @@ export async function actions({
           room +
           (single
             ? "&id=eq." + input.id + "&select=snapshot"
-            : "&select=id,created_at,daily,summary&order=id.desc&limit=1000"),
+            : "&select=id,created_at,daily,summary,author&order=id.desc&limit=1000"),
       ),
     );
   }
@@ -101,7 +101,7 @@ export async function actions({
     path + "&updated_at=eq." + encodeURIComponent(base) + "&select=updated_at",
     "PATCH",
     {
-      updated_at: time,
+      updated_at: time, editor_label: account.display_name || "Участник",
       state_json: {
         ...st,
         schedules: result.schedules,

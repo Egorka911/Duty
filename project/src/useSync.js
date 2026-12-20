@@ -8,21 +8,7 @@ import {
 } from "./connection";
 import { storage } from "./storage";
 
-// A successful write can lose its HTTP response. JSONB can reorder object keys.
-function sameSnapshot(a, b) {
-  const canonical = (value) =>
-    JSON.stringify(value, (_, v) =>
-      v && typeof v === "object" && !Array.isArray(v)
-        ? Object.fromEntries(
-            Object.keys(v)
-              .sort()
-              .map((k) => [k, v[k]]),
-          )
-        : v,
-    );
-  return canonical(a) === canonical(b);
-}
-
+import { mergeIndependent, sameSnapshot } from "./merge";
 export function useSync(p) {
   const {
     members,
@@ -42,7 +28,8 @@ export function useSync(p) {
   const [profile, identify] = useState(null);
   const [volatile, setVolatile] = useState(false);
   const [conflict, mark] = useState(false);
-  const snapshot = useRef({});
+  const snapshot = useRef({}),
+    canMerge = useRef(false);
   const draft = useRef(undefined),
     version = useRef(""),
     busy = useRef(false),
@@ -65,6 +52,7 @@ export function useSync(p) {
     if (!st?.schedules || !Array.isArray(st.members))
       throw Error("Invalid snapshot");
     snapshot.current = st;
+    canMerge.current = true;
     const next = Object.fromEntries(
       Object.entries(st.schedules).map(([d, v]) => [
         d,
@@ -132,6 +120,24 @@ export function useSync(p) {
           if (remote?.updated_at && sameSnapshot(item.state, remote.state_json))
             saved = remote;
           else {
+            const merged =
+              canMerge.current &&
+              draft.current === item &&
+              item.base === version.current &&
+              !item.rebased &&
+              remote?.updated_at &&
+              mergeIndependent(snapshot.current, item.state, remote.state_json);
+            if (merged) {
+              apply(merged);
+              version.current = remote.updated_at;
+              snapshot.current = remote.state_json;
+              persist({
+                base: remote.updated_at,
+                state: merged,
+                rebased: true,
+              });
+              continue;
+            }
             blocked.current = true;
             mark(true);
             status("График изменён на другом устройстве");
@@ -160,6 +166,8 @@ export function useSync(p) {
         saved ??= await result.json();
         if (!saved.updated_at) throw Error();
         version.current = saved.updated_at;
+        snapshot.current = item.state;
+        canMerge.current = true;
         persist(
           draft.current === item
             ? null
@@ -273,6 +281,7 @@ export function useSync(p) {
       if (draft.current && !discard && authorized.current) {
         if (!version.current) {
           apply(draft.current.state);
+          canMerge.current = false;
           version.current = draft.current.base;
         }
         await flush();

@@ -111,7 +111,7 @@ Deno.serve(async (req) => {
     const account = (
       await db(
         acl +
-          "?select=status,is_editor,member_id,duty_role,notify,notify_room&telegram_id=eq." +
+          "?select=status,is_editor,display_name,member_id,duty_role,notify,notify_room&telegram_id=eq." +
           user.id,
       )
     )[0];
@@ -136,6 +136,11 @@ Deno.serve(async (req) => {
     }
     if (!session && action === "request" && !account)
       await db(acl, "POST", { telegram_id: user.id, display_name: user.name });
+    if (action === "presence") {
+      if (!admin) return reply(403);
+      await db(acl+"?telegram_id=eq."+user.id,"PATCH",{last_seen:new Date().toISOString()});
+      return reply(200, await db(acl+"?select=display_name&status=eq.approved&is_editor=eq.true&last_seen=gte."+encodeURIComponent(new Date(Date.now()-90000).toISOString())));
+    }
     if (["bind", "respond", "notify", "history"].includes(action))
       return await actions({
         action,
@@ -214,7 +219,7 @@ Deno.serve(async (req) => {
         "&select=updated_at",
       "PATCH",
       {
-        state_json: state,
+        editor_label: account.display_name || "Редактор", state_json: state,
         updated_at: new Date(
           Math.max(Date.now(), Date.parse(base) + 1),
         ).toISOString(),

@@ -660,3 +660,8 @@
 :is([data-theme="Tactical"],[data-theme="AMOLED"]) :is(.text-indigo-600,.text-indigo-700,.text-slate-500){color:var(--blue)}
 :is([data-theme="Tactical"],[data-theme="AMOLED"]) .bg-indigo-600,
 .suite form fieldset button[value]:first-of-type,.suite form fieldset button:is([value="active"],[value="review"],[value="done"]):not(:nth-child(3)) {background:var(--shade);color:white}
+.active41{font-size:.82rem;margin:6px 6px 12px;opacity:.86}.active41 summary{cursor:pointer}
+.order41,.suite button.bar41{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0}.order41 button{width:auto}.suite button.bar41{width:100%;text-align:left;background:transparent;color:inherit}.bar41 meter{margin-left:auto;width:33%}
+.heat41{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin:14px 0}.suite .heat41 button{min-width:0;padding:6px 0;min-height:40px;border-radius:12px;background:#8597ae25;color:inherit;font-variant-numeric:tabular-nums}.suite .heat41 [data-level="2"]{background:#185cca;color:white}.suite .heat41 [data-level="1"]{background:#a2e3ff;color:#10395c}
+[data-compact=true] .shell :is(.panel,.suite,.glass:not(.dock),.planGroup){padding-block:10px;margin-block:6px}[data-compact=true] .shell :is(.day2,.planner,.suite){gap:7px}
+@media(prefers-reduced-motion:no-preference){.planDate,.updates41,.heat41{animation:appear41 .28s ease-out}@keyframes appear41{from{opacity:0;transform:translateY(6px)}}}

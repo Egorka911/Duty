@@ -62,6 +62,26 @@ execFileSync(process.execPath, [
   "theme.min.css",
   "--minify",
 ]);
+const formats = await build({
+  entryPoints: ["src/formats.js"],
+  write: false,
+  bundle: true,
+  minify: true,
+  format: "iife",
+  target: "es2022",
+  define: {
+    "import.meta.url": '"https://appassets.androidplatform.net/formats-41.js"',
+  },
+});
+const formatsJS = formats.outputFiles[0].contents;
+if (!team) write("dist/formats-41.js", formatsJS);
+write(
+  resolve(
+    team ? dirname(process.argv[3]) : "android/assets",
+    "formats-41.js.gz",
+  ),
+  gzipSync(formatsJS),
+);
 for (const demo of team ? [false] : [false, true]) {
   const bundle = await build({
     entryPoints: ["src/main.tsx"],
@@ -133,7 +153,7 @@ function forAndroid(html, url) {
       /<link rel="manifest"[^]*?<title>/,
       '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; connect-src ' +
         url +
-        "; script-src 'unsafe-inline' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; base-uri 'none'; form-action 'none'\"><title>",
+        "; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; base-uri 'none'; form-action 'none'\"><title>",
     )
     .replace(/<script src=.*?<\/script>/, "");
 }

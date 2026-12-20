@@ -99,14 +99,25 @@ export function Scan({ m }) {
     wait(true);
     fail("");
     try {
-      const raw = await scanPhoto(f, c.signal);
+      let raw;
+      if (/\.(xlsx|pdf)$/i.test(f.name)) {
+        if (!window.readDutyFile)
+          await new Promise((ok, no) => {
+            const script = document.createElement("script");
+            script.src = "./formats-41.js";
+            script.onload = ok;
+            script.onerror = no;
+            document.head.appendChild(script);
+          });
+        raw = await window.readDutyFile(f, scanPhoto, c.signal);
+      } else raw = await scanPhoto(f, c.signal);
       if (!c.signal.aborted) {
         setText(raw);
         draft(raw);
       }
     } catch {
       fail(
-        "Не удалось распознать фото. Попробуйте снимок крупнее или вставьте текст.",
+        "Не удалось прочитать файл. Проверьте формат, размер до 12 МБ и лимит PDF в 7 страниц.",
       );
     } finally {
       wait(false);
@@ -119,12 +130,19 @@ export function Scan({ m }) {
         Расписание по фото
       </summary>
       <p>
-        Снимите один день крупно, по одной паре в строке. Фото обрабатывается на
-        устройстве.
+        Фото, PDF или Excel (.xlsx) обрабатываются на устройстве. Для недели
+        укажите день недели или дату ДД.ММ.ГГГГ над занятиями. В таблице на
+        первом листе укажите время начала и конца, предмет, преподавателя и
+        аудиторию.
       </p>
       <label>
-        Фото расписания
-        <input type="file" accept="image/*" disabled={busy} onChange={scan} />
+        Фото расписания, PDF или Excel
+        <input
+          type="file"
+          accept="image/*,.pdf,.xlsx"
+          disabled={busy}
+          onChange={scan}
+        />
       </label>
       {busy ? (
         <button onClick={() => ref.current.abort()}>Распознаю… Отменить</button>
@@ -241,6 +259,32 @@ function LessonBatch({ m, rows, edit, finish, manual = false }) {
         };
       });
       const schedules = importRows(m.schedules, m.members, ready);
+      const overlaps = ready.filter(({ date, item: a }, i) =>
+        [
+          ...(m.schedules[date]?.planner || []),
+          ...ready
+            .slice(0, i)
+            .filter((x) => x.date === date)
+            .map((x) => x.item),
+        ].some(
+          (b) =>
+            b.kind === "lesson" &&
+            !b.cancelled &&
+            a.start < b.end &&
+            a.end > b.start,
+        ),
+      );
+      if (
+        overlaps.length &&
+        !window.confirm(
+          "Пересечение занятий · " +
+            overlaps
+              .map((x) => x.date + " " + x.item.start + " " + x.item.title)
+              .join(", ") +
+            ". Всё равно добавить?",
+        )
+      )
+        return;
       const dates = ready.map((x) => x.date).sort();
       const range =
         dates[0] === dates.at(-1)
@@ -268,6 +312,13 @@ function LessonBatch({ m, rows, edit, finish, manual = false }) {
       )}
       {rows.map(({ date, item }, i) => (
         <article key={item.id}>
+          {!manual &&
+            (!item.place ||
+              !item.teacher ||
+              item.start >= item.end ||
+              /\d+$/.test(item.title)) && (
+              <mark>Сверьте время, название и аудиторию</mark>
+            )}
           <div className="line">
             <b>Занятие {i + 1}</b>
             {(rows.length > 1 || !manual) && (

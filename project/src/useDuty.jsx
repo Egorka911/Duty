@@ -856,6 +856,38 @@ export function useDuty(initialAccess = null) {
 
   const warnFor = (map, d, s) =>
     s.memberId && !s.isPenalty && regular(map[addDaysISO(d, -1)], s.memberId);
+  function replaceAbsent() {
+    if (!isUserAdmin) return;
+    const copy = structuredClone(schedules);
+    const end = addDaysISO(todayISO, 29);
+    let count = 0;
+    const engine = distribution(maxShiftsPerWeek, hub.rules);
+    for (const d of Object.keys(copy).sort()) {
+      if (d < todayISO || d > end) continue;
+      const day = copy[d];
+      const used = new Set([
+        ...(day.batteryDutyIds || []),
+        ...(day.slots || []).map((x) => x.memberId),
+      ]);
+      for (const slot of day.slots || []) {
+        const absent = getMember(slot.memberId);
+        if (!absent || !inAbsence(absent, d) || engine.fixed(slot)) continue;
+        const person = engine.candidates(copy, d, slot.title, members, used)[0];
+        if (!person) continue;
+        count++;
+        used.add(person.id);
+        Object.assign(slot, {
+          memberId: person.id,
+          reason: "Замена отсутствующего · " + person.why,
+        });
+      }
+    }
+    if (!count)
+      return showToast(
+        "Нет доступных замен. Закреплённые и ручные смены остаются на месте",
+      );
+    preview(copy, todayISO, end, "Замены за 30 дней · " + count);
+  }
   function preview(
     updated,
     start,
@@ -2243,6 +2275,7 @@ export function useDuty(initialAccess = null) {
     actor,
     approve,
     commit,
+    replaceAbsent,
     restoreRecord,
     jobs,
     volatile: volatile || demoFull,

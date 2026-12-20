@@ -202,7 +202,7 @@ public final class MainActivity extends Activity {
     if(locked||chooser!=null)return false;
     chooser=callback;
     try{startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-     .setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/jpeg","image/png","image/webp","application/pdf"}),20);pickerUntil=android.os.SystemClock.elapsedRealtime()+30000;}
+     .setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"image/jpeg","image/png","image/webp","application/pdf","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}),20);pickerUntil=android.os.SystemClock.elapsedRealtime()+30000;}
     catch(Exception e){chooser=null;return false;}
     return true;
    }
@@ -212,6 +212,9 @@ public final class MainActivity extends Activity {
    @Override public WebResourceResponse shouldInterceptRequest(WebView w,WebResourceRequest r){
     String u=r.getUrl().toString();
     if(HOME.equals(u)&&r.isForMainFrame())try{return new WebResourceResponse("text/html","UTF-8",getAssets().open("index.html"));}catch(Exception ignored){}
+    if("https://appassets.androidplatform.net/formats-41.js".equals(u)&&!r.isForMainFrame())try{
+     return new WebResourceResponse("text/javascript","UTF-8",new java.util.zip.GZIPInputStream(getAssets().open("formats-41.js.gz")));
+    }catch(java.io.IOException ignored){}
     if("https://appassets.androidplatform.net/ocr-4.js".equals(u)&&!r.isForMainFrame())try{
      return new WebResourceResponse("text/javascript","UTF-8",new java.util.zip.GZIPInputStream(getAssets().open("ocr-4.js.gz")));
     }catch(java.io.IOException ignored){}
