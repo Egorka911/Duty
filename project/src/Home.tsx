@@ -233,7 +233,7 @@ function Details({
               ← К назначению
             </button>
             <div className="suite">
-              <MemberCard model={m} id={String(person.id)} />
+              <MemberCard model={m} id={String(person.id)} initialDate={iso} />
             </div>
           </>
         ) : (

@@ -5,6 +5,7 @@ import { monday, lessons } from "./Study";
 import { special, countDay } from "./distribution";
 import { addDaysISO, inAbsence, formatRuDate } from "./dates";
 import { acknowledged } from "../supabase/functions/_shared/team.mjs";
+import { MemberCalendar } from "./MemberCalendar";
 import { access } from "./Access";
 export function RuleOptions({ model: m }) {
   const r = m.hub.rules || {};
@@ -161,7 +162,7 @@ export function Team({ model: m }) {
     </details>
   );
 }
-export function MemberCard({ model: m, id }) {
+export function MemberCard({ model: m, id, initialDate = m.todayISO }) {
   const p = m.members.find((v) => String(v.id) === id);
   const days = Object.keys(m.schedules).sort();
   const status = (v) =>
@@ -181,6 +182,7 @@ export function MemberCard({ model: m, id }) {
             {status(p)} · Выполнено поручений{" "}
             {tasks.filter((t) => t.item["done"]).length} из {tasks.length}
           </small>
+          <MemberCalendar model={m} id={id} initialDate={initialDate} />
           {(p.absences || []).map((a, i) => (
             <p key={i}>
               {a.from} — {a.to}

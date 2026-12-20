@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.github.egorka911.dutymotion.team" android:versionCode="411" android:versionName="4.1.1">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.github.egorka911.dutymotion.team" android:versionCode="412" android:versionName="4.1.2">
  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
  <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
  <uses-permission android:name="android.permission.INTERNET"/>

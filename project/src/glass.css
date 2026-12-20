@@ -665,3 +665,94 @@
 .heat41{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin:14px 0}.suite .heat41 button{min-width:0;padding:6px 0;min-height:40px;border-radius:12px;background:#8597ae25;color:inherit;font-variant-numeric:tabular-nums}.suite .heat41 [data-level="2"]{background:#185cca;color:white}.suite .heat41 [data-level="1"]{background:#a2e3ff;color:#10395c}
 [data-compact=true] .shell :is(.panel,.suite,.glass:not(.dock),.planGroup){padding-block:10px;margin-block:6px}[data-compact=true] .shell :is(.day2,.planner,.suite){gap:7px}
 @media(prefers-reduced-motion:no-preference){.planDate,.updates41,.heat41{animation:appear41 .28s ease-out}@keyframes appear41{from{opacity:0;transform:translateY(6px)}}}
+
+/* Assignment dates in the roster and the shift details sheet. */
+.memberCal {
+  margin: 14px auto;
+  max-width: 440px;
+  font-variant-numeric: tabular-nums;
+}
+.memberMonth, .memberSummary, .memberLegend, .memberLegend span,
+.memberDay p, .memberGrid button span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.memberMonth, .memberSummary { justify-content: space-between; }
+.memberMonth strong { font-size: 16px; text-align: center; }
+.memberMonth strong::first-letter, .memberDay strong::first-letter { text-transform: uppercase; }
+.suite .memberCal button { padding: 0; margin: 0; border-radius: 11px; }
+.suite .memberMonth button {
+  display: grid;
+  place-items: center;
+  flex: 0 0 40px;
+  height: 40px;
+}
+.memberGrid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  margin: 10px 0;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.suite .memberGrid button {
+  min-width: 0;
+  width: 100%;
+  min-height: 40px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--muted);
+  background: transparent;
+}
+.suite .memberGrid button[data-duty=true] {
+  background: var(--tint);
+  color: var(--blue);
+  font-weight: 800;
+}
+.suite .memberGrid button[aria-current] { box-shadow: inset 0 0 0 1.5px var(--blue); }
+.suite .memberGrid button[aria-pressed=true] {
+  background: var(--shade);
+  color: white;
+}
+.memberGrid button span { justify-content: center; gap: 3px; height: 7px; margin-top: 2px; }
+.memberCal i[data-kind] {
+  display: inline-block;
+  flex: none;
+  width: 6px;
+  height: 6px;
+  background: var(--blue);
+  border-radius: 50%;
+}
+.memberCal i[data-kind=battery] {
+  border-radius: 1px;
+  background: #d97706;
+  transform: rotate(45deg);
+}
+.memberCal i[data-kind=penalty] {
+  background: #e23b58;
+  border-radius: 0;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  width: 8px;
+  height: 7px;
+}
+.memberGrid [aria-pressed=true] i[data-kind=regular] { background: white; }
+.memberGrid [aria-pressed=true] i[data-kind=battery] { background: #ffda7c; }
+.memberGrid [aria-pressed=true] i[data-kind=penalty] { background: #ffabb7; }
+.memberLegend {
+  justify-content: center;
+  gap: 4px 14px;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: 12px;
+}
+.memberSummary { font-size: 13px; font-weight: 600; margin-top: 6px; }
+.suite .memberSummary button { background: transparent; padding: 0 5px; }
+.memberDay { scroll-margin-bottom: calc(90px + env(safe-area-inset-bottom)); }
+.detail .memberDay { scroll-margin-bottom: 10px; }
+.memberDay { padding: 10px 12px; border-radius: 14px; background: var(--bg); }
+.memberDay strong { display: block; font-size: 13px; color: var(--muted); }
+.memberDay p { gap: 9px; margin-top: 3px; }
+.memberDay time { display: block; color: var(--muted); font-size: 12px; }
