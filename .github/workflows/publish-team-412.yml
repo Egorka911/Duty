@@ -1,0 +1,25 @@
+name: Publish Duty Team 4.1.2
+on:
+  push:
+    branches: [main]
+    paths: ['Duty-Team-4.1.2.apk']
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify and publish signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          apk=Duty-Team-4.1.2.apk
+          echo "c33090e6bb9b69e98f2bc44862e1ac1d96ccdf3c44c20931b6da13560808e96e  $apk" | sha256sum -c -
+          gh release create team-v4.1.2 "$apk" --target "$GITHUB_SHA" --title "Duty Team 4.1.2" --notes "Календарь назначений в карточке бойца. Откройте карточку из назначения или через «Нагрузки» → «Личный состав». Устанавливайте поверх Duty Team 4.1.1 без удаления приложения."
+          gh release download team-v4.1.2 --pattern "$apk" --dir "$RUNNER_TEMP"
+          cmp "$apk" "$RUNNER_TEMP/$apk"
