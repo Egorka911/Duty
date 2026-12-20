@@ -18,7 +18,7 @@ import {
 } from "./connection";
 import { example } from "./example";
 import { readJSON, storage as localStorage } from "./storage";
-import { toISO, addDaysISO, daysDiff, formatRuDate, inAbsence } from "./dates";
+import { monthInfo, toISO, addDaysISO, daysDiff, formatRuDate, inAbsence } from "./dates";
 const INITIAL_TEMPLATES = [
   { id: "t_duty", title: "Дежурный по классу", count: 1 },
   { id: "t_clean", title: "Уборка класса", count: 2 },
@@ -329,34 +329,10 @@ export function useDuty(initialAccess = null) {
     return m ? `${m.fullName} (${m.squad} отд.)` : "Не назначен";
   };
 
-  const currentMonthInfo = useMemo(() => {
-    const [y, m] = calendarMonthISO.split("-").map(Number);
-    const firstDay = new Date(y, m - 1, 1);
-    const daysInMonth = new Date(y, m, 0).getDate();
-    const startOffset = (firstDay.getDay() + 6) % 7;
-    const datesList = [];
-    const cells = [];
-    for (let i = 0; i < startOffset; i++) cells.push(null);
-    for (let d = 1; d <= daysInMonth; d++) {
-      const iso = `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-      datesList.push(iso);
-      cells.push({ dayNum: d, iso });
-    }
-    const monthTitle = firstDay.toLocaleDateString("ru-RU", {
-      month: "long",
-      year: "numeric",
-    });
-    return {
-      year: y,
-      month: m,
-      firstDateISO: datesList[0],
-      lastDateISO: datesList[datesList.length - 1],
-      daysInMonth,
-      datesList,
-      cells,
-      monthTitle,
-    };
-  }, [calendarMonthISO]);
+  const currentMonthInfo = useMemo(
+    () => monthInfo(calendarMonthISO),
+    [calendarMonthISO],
+  );
 
   const monthHoleCount = useMemo(() => {
     let count = 0;
