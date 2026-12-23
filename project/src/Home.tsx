@@ -448,14 +448,14 @@ function Day({
     </section>
   );
 }
-export function Home({ model: m }: { model: Model }) {
+export function Home({ model: m, alpine, chooseLook }: { model: Model; alpine: boolean; chooseLook: (enabled: boolean) => void }) {
   const direction = useDirection(
     ["Обзор", "Неделя", "Мои дежурства"].indexOf(m.mode) * 100000 + m.offset,
   );
   const [selected, choose] = useState<Selection | null>(null);
   return (
     <>
-      {m.mode === "Обзор" && <Dashboard model={m} />}
+      {m.mode === "Обзор" && <Dashboard model={m} alpine={alpine} chooseLook={chooseLook} />}
       {m.mode === "Обзор" && (
         <div className="cap secondary">
           <Balance model={m} />

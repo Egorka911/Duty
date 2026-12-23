@@ -6,18 +6,38 @@ import { formatRuDate } from "./dates";
 export function Mark() {
   return (
     <span aria-hidden="true" className="dutyMark">
-      <i />
-      <i />
-      <i />
-      <svg viewBox="0 0 64 64" fill="none">
+      <svg viewBox="0 0 96 96">
         <path
-          pathLength="1"
-          d="M19 15H30C54 15 54 49 30 49H19Z"
-          stroke="white"
-          strokeWidth="7.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
+          fill="#2359CE"
+          fillRule="evenodd"
+          d="M24 1H72Q95 1 95 24V72Q95 95 72 95H24Q1 95 1 72V24Q1 1 24 1Z"
         />
+        <path
+          fill="#428AFF"
+          fillRule="evenodd"
+          d="M24 1H72Q95 1 95 24V34L65 50L1 55V24Q1 1 24 1Z"
+        />
+        <path
+          fill="#163987"
+          fillRule="evenodd"
+          d="M1 71L27 47L48 60L65 43L95 66V72Q95 95 72 95H24Q1 95 1 72Z"
+        />
+        <path
+          fill="#102964"
+          fillRule="evenodd"
+          d="M2 78L23 65L52 76L79 59L95 70V72Q95 95 72 95H24Q6 95 2 78Z"
+        />
+        <path
+          fill="#FFCA76"
+          fillRule="evenodd"
+          d="M78 20A6 6 0 1 1 66 20A6 6 0 1 1 78 20Z"
+        />
+        <path
+          fill="#FFFFFF"
+          fillRule="evenodd"
+          d="M21 21Q21 17 25 17H42C86 17 87 79 42 79H25Q21 79 21 75ZM33 28V62L45 43L52 53L57 47L63 54C66 39 56 28 42 28Z"
+        />
+        <path fill="#BCE1FF" fillRule="evenodd" d="M39 64L45 53L45 59L50 64Z" />
       </svg>
     </span>
   );

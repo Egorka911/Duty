@@ -756,3 +756,158 @@
 .memberDay strong { display: block; font-size: 13px; color: var(--muted); }
 .memberDay p { gap: 9px; margin-top: 3px; }
 .memberDay time { display: block; color: var(--muted); font-size: 12px; }
+
+/* Высота. The classic appearance remains selectable from dashboard settings. */
+.lookPicker {display:flex;gap:6px;margin:12px 0}
+.lookPicker button {flex:1;min-height:42px}
+[data-look=alpine][data-theme=Arctic] {
+  --bg:#f1f4f9; --ink:#14243e; --muted:#52647d; --blue:#225cc6;
+  --accent:#3777ee; --shade:#1f55c6; --mint:#087964;
+  --line:#dfe6f0; --rim:#e3eaf3; --frost:#fff; --paper:#fff;
+  --softShadow:0 3px 8px #18396505,0 8px 26px #18396506;
+}
+[data-look=alpine] .air {background:var(--bg)}
+[data-look=alpine] .air svg {opacity:.022}
+[data-look=alpine] .mast h1 {letter-spacing:-.045em;font-size:23px}
+[data-look=alpine] .topbuttons button {box-shadow:0 2px 6px #18396508;border:1px solid var(--rim)}
+[data-look=alpine] .shell .overview {
+  --h:158px; --side:18px; padding:0 var(--side); border:0; border-radius:24px;
+  background:var(--paper);box-shadow:var(--softShadow);
+}
+.alpineScene,[data-look=alpine] .overview:before {
+  position:absolute;inset:0;width:100%;height:var(--h);object-fit:cover;
+  object-position:86% 50%;z-index:-2;pointer-events:none;
+}
+[data-look=alpine] .overview:before {
+  background:linear-gradient(90deg,#06162feb,#091c39b0 35%,transparent 68%),linear-gradient(0deg,#05193352,transparent 50%);
+  z-index:-1
+}
+[data-look=alpine] .overview .dayTitle {padding-top:18px;color:white}
+[data-look=alpine] .dayTitle h2 {font-size:clamp(30px,5vw,39px);line-height:1.04;letter-spacing:-.045em}
+[data-look=alpine] .dayTitle p {color:#ebf3ff;font-size:14px}
+[data-look=alpine] .overview .prefs:not([open])>summary {
+  color:white;background:#091b397a;backdrop-filter:blur(12px);border:1px solid #ffffff47;
+  padding:5px 10px; min-height:32px;
+}
+[data-look=alpine] .overview .cabinet:not([open])>summary {
+  color:white;margin-top:18px;max-width:100%;overflow-wrap:anywhere;line-height:1.35;
+}
+[data-look=alpine] .overview .cabinet:not([open]) :is(small,summary>svg){color:#e0eafa}
+[data-look=alpine] .overview .cabinet:not([open]) summary>span:nth-child(2){text-shadow:0 1px 5px #061530}
+[data-look=alpine] .overview .portrait {background:#ffffff24;border:1px solid #ffffff70;box-shadow:none;font-size:17px}
+[data-look=alpine] .overview:has(.prefs[open]) .cabinet:not([open])>summary,
+[data-look=alpine] .overview:has(.prefs[open]) .cabinet:not([open]) :is(small,summary>svg),
+[data-look=alpine] .overview .prefs[open] {color:var(--ink)}
+[data-look=alpine] .overview:has(.prefs[open]) .cabinet:not([open]) summary>span:nth-child(2){text-shadow:none}
+[data-look=alpine] .overview :is(.prefs[open],.cabinet[open]){background:var(--paper);border:1px solid var(--line);border-radius:16px}
+[data-look=alpine] .overview:has(details[open]) .portrait{background:var(--shade)}
+[data-look=alpine] .overview .seven {
+  background:var(--paper); border:none;border-radius:0; gap:4px;padding:8px 9px;
+  margin:20px calc(-1 * var(--side)) 0;backdrop-filter:none;
+}
+[data-look=alpine] .overview .seven button {border-radius:14px;font-size:12px;padding:6px 0 4px;transition:background .18s}
+[data-look=alpine] .overview .seven button:not([aria-pressed=true]):active{background:var(--tint)}
+[data-look=alpine] .seven b {font-variant-numeric:tabular-nums;font-size:17px}
+[data-look=alpine] .dayPanel {--mark:var(--blue)}
+[data-look=alpine] .service {--mark:var(--mint)}
+[data-look=alpine] .checklist {--mark:#c26a18}
+[data-look=alpine].dark .checklist {--mark:#fcb466}
+[data-look=alpine] .personal .glass.dayPanel {padding:15px 17px;border-radius:21px}
+[data-look=alpine] .personal .dayPanel header {margin-bottom:13px}
+[data-look=alpine] .dayPanel h3 {font-size:18px;letter-spacing:-.025em}
+[data-look=alpine] .badge3 {background:color-mix(in srgb,var(--mark) 11%,var(--paper));color:var(--mark);box-shadow:none;width:33px;height:33px}
+[data-look=alpine] .badge3:before {display:none}
+[data-look=alpine] .badge3 svg {width:21px;height:21px;filter:none;fill:none;stroke-width:1.9}
+[data-look=alpine] .dayPanel :is(.nextClass,.dutyEntry[data-timed=true]) {
+  display:grid;grid-template-columns:64px minmax(0,1fr);align-content:start;column-gap:13px;row-gap:4px;
+}
+[data-look=alpine] .dayPanel :is(.nextClass,.dutyEntry[data-timed=true]) > * {grid-column:2}
+[data-look=alpine] .dayPanel :is(.nextClass,.dutyEntry[data-timed=true]) > .timeRail {
+  display:flex;flex-direction:column;grid-column:1;grid-row:1 / span 3;align-items:start;
+  font-variant-numeric:tabular-nums;gap:4px;font-size:13px;position:relative;line-height:1.2;
+}
+.timeRail b {font-size:18px;letter-spacing:-.03em;color:var(--ink)}
+.timeRail:after {content:"";position:absolute;inset:2px 0 1px auto;width:3px;border-radius:3px;background:var(--mark)}
+[data-look=alpine] .dayPanel :is(.nextClass,.dutyEntry) strong {font-size:17px;line-height:1.22;margin:0}
+[data-look=alpine] .dayPanel :is(.nextClass,.dutyEntry) {font-size:13px}
+[data-look=alpine] .dayPanel .when {font-size:12px}
+[data-look=alpine] .nextClass .countdown {margin-top:3px;font-size:12px}
+[data-look=alpine] .academy details {margin-top:12px;padding-top:7px}
+[data-look=alpine] .academy details summary {font-size:13px;min-height:32px}
+[data-look=alpine] .service .dutyEntry button {font-size:12px;padding:8px 9px;margin:5px 0 0;min-height:38px}
+[data-look=alpine] .shell .dock.dock {border-radius:24px;background:color-mix(in srgb,var(--paper) 93%,transparent);box-shadow:0 4px 26px #10285521;border:1px solid var(--rim);backdrop-filter:blur(20px)}
+[data-look=alpine] .shell .dock button[aria-current] span {background:var(--tint);box-shadow:none;border-radius:17px;inset:0}
+[data-look=alpine] .shell .dock button[aria-current] {color:var(--blue)}
+[data-look=alpine] .shell .dock button[aria-current] svg{stroke-width:2.3}
+@media(min-width:740px) {
+  [data-look=alpine] .shell .overview{--h:210px;--side:26px}
+  [data-look=alpine] .overview .dayTitle{padding-top:30px}
+  [data-look=alpine] .overview .cabinet:not([open])>summary{margin-top:25px}
+  [data-look=alpine] .overview .seven{margin-top:36px;padding:10px 14px}
+  [data-look=alpine] .overview .seven button{padding:10px 0}
+}
+@media(max-width:365px){
+  [data-look=alpine] .shell .overview {--side:13px}
+  [data-look=alpine] .dayTitle h2{font-size:27px}
+  [data-look=alpine] .dayTitle p{font-size:13px}
+  [data-look=alpine] .overview .prefs:not([open])>summary{padding:5px 8px}
+  [data-look=alpine] .personal .glass.dayPanel{padding:13px}
+  [data-look=alpine] .dayPanel :is(.nextClass,.dutyEntry[data-timed=true]){grid-template-columns:54px minmax(0,1fr);column-gap:10px}
+  .timeRail b{font-size:16px}
+}
+@media(prefers-reduced-motion:no-preference) {
+  [data-look=alpine] .personal .dayPanel {animation:appear41 .38s backwards}
+  [data-look=alpine] .personal .dayPanel:nth-child(2){animation-delay:.06s}
+  [data-look=alpine] .personal .dayPanel:nth-child(3){animation-delay:.1s}
+  [data-look=alpine] .topbuttons button {transition:transform .18s}
+  [data-look=alpine] .topbuttons button:active {transform:scale(.9)}
+}
+
+[data-look=alpine] .overview .prefs:not([open]) {margin:0;position:absolute;top:10px;right:12px}
+[data-look=alpine] .overview .prefs:not([open]) summary:before {content:"";position:absolute;inset:-5px 0}
+[data-look=alpine] .overview .cabinet:not([open]) summary {max-width:100%;width:fit-content}
+[data-look=alpine] .overview:not(:has(details[open])) :is(.alpineScene) {height:calc(100% - 55px)}
+[data-look=alpine] .overview:not(:has(details[open])):before {height:calc(100% - 55px)}
+[data-look=alpine] .overview .seven {position:relative}
+[data-look=alpine] .service .dutyEntry button:not(:disabled) {background:var(--tint);box-shadow:none;color:var(--blue)}
+[data-look=alpine] .service .dutyEntry:first-of-type button:not(:disabled){background:linear-gradient(120deg,var(--accent),var(--shade));color:white}
+[data-look=alpine] .dayPanel .nextClass > span:not(.timeRail) {line-height:1.4}
+[data-look=alpine] .dayPanel .nextClass > span:not(.when,.countdown,.timeRail) {font-size:14px}
+[data-look=alpine] .dayPanel .nextClass .countdown {font-size:13px}
+[data-look=alpine] .state {max-width:100%;row-gap:2px}
+[data-look=alpine] .mast > div:first-child{min-width:0}
+[data-look=alpine] .topbuttons {flex-shrink:0}
+[data-look=alpine] .shell .overview .prefs[open] {margin-top:12px}
+[data-look=alpine] .overview :is(.prefs,.cabinet):not([open]) > summary:focus-visible {outline-color:white}
+[data-look=alpine][data-compact=true] .shell .overview{padding-block:0}
+@media(min-width:740px) {
+  [data-look=alpine] .overview .prefs:not([open]) {top:18px;right:20px}
+  [data-look=alpine] .personal {align-items:start}
+  [data-look=alpine] .personal[data-split=true] {
+    grid-template-areas:"study duty" "task duty";grid-template-rows:auto 1fr
+  }
+  [data-look=alpine] .personal[data-split=true] .academy {grid-area:study}
+  [data-look=alpine] .personal[data-split=true] .service {grid-area:duty}
+  [data-look=alpine] .personal[data-split=true] .checklist {grid-area:task}
+}
+
+/* Icons use the current palette, including the selected navigation state. */
+.alpineIcon {flex:none;vertical-align:middle}
+.alpineIcon .wash {fill:currentColor;fill-opacity:.16}
+[data-look=alpine] .shell .dock button .alpineIcon {width:23px;height:23px;stroke-width:1.75}
+[data-look=alpine] .shell .dock button[aria-current] .wash {fill-opacity:1}
+[data-look=alpine] .shell .dock button[aria-current] .cut {stroke:var(--paper);stroke-width:2}
+[data-look=alpine] .topbuttons .alpineIcon {width:21px;height:21px;stroke-width:1.9}
+[data-look=alpine] .topbuttons .wash {fill:var(--blue);fill-opacity:.2}
+[data-look=alpine] .badge3 {background:none; width:38px; height:36px;margin-left:-2px}
+[data-look=alpine] .badge3 .emblem {width:38px;height:38px;fill:none;stroke-width:0;filter:drop-shadow(0 2px 2px #1226531c)}
+[data-look=alpine] .dayPanel header {gap:10px}
+[data-look=alpine] .nextClass .alpineIcon {stroke-width:2}
+[data-look=alpine] .shell .prefs .alpineIcon {width:16px;height:16px}
+@media (prefers-reduced-motion:no-preference) {
+ .launch .dutyMark svg path {animation:peakRise .54s cubic-bezier(.2,.8,.2,1) backwards}
+ .launch .dutyMark svg path:nth-last-child(-n+3) {animation-delay:.19s}
+ @keyframes peakRise {from{opacity:0;transform:translateY(17px)}}
+ [data-look=alpine] .topbuttons .alpineIcon {transition:transform .2s ease-out}
+ [data-look=alpine] .topbuttons button:active .alpineIcon {transform:rotate(-9deg) scale(.93)}
+}
