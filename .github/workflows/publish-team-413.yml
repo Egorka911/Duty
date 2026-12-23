@@ -1,0 +1,25 @@
+name: Publish Duty Team 4.1.3
+on:
+  push:
+    branches: [main]
+    paths: ['Duty-Team-4.1.3.apk']
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify and publish signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          apk=Duty-Team-4.1.3.apk
+          echo "ddd4dcab140003996de40593bd21f13648235ca5f34eab86339980e8471913d6  $apk" | sha256sum -c -
+          gh release create team-v4.1.3 "$apk" --target "$GITHUB_SHA" --title "Duty Team 4.1.3" --notes "Новое оформление «Высота», значок приложения и иконки разделов. Время занятий и нарядов вынесено в отдельную колонку. Прежний вид экрана доступен через «Настроить» → «Классика». Устанавливайте поверх 4.1.2 без удаления приложения."
+          gh release download team-v4.1.3 --pattern "$apk" --dir "$RUNNER_TEMP"
+          cmp "$apk" "$RUNNER_TEMP/$apk"
