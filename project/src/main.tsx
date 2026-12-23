@@ -1,3 +1,4 @@
+import { AlpineIcon } from "./AlpineIcons";
 import { Activity, Outlook, Tools } from "./Insights";
 import { storage } from "./storage";
 import { useWidget } from "./useWidget";
@@ -46,6 +47,11 @@ const tabs = [
 ] as const;
 function App({ initialAccess = null }) {
   const m = useDuty(initialAccess);
+  const [alpine, setAlpine] = React.useState(() => storage.getItem("dutyLook") !== "classic");
+  function chooseLook(enabled: boolean) {
+    setAlpine(enabled);
+    storage.setItem("dutyLook", enabled ? "alpine" : "classic");
+  }
   const [compact, toggle] = React.useState(
     storage.getItem("compact41") === "1",
   );
@@ -88,6 +94,7 @@ function App({ initialAccess = null }) {
     <MotionConfig reducedMotion="user">
       <div
         data-theme={m.theme}
+        data-look={alpine ? "alpine" : "classic"}
         data-compact={compact}
         data-sky={
           hour < 6 || hour >= 22
@@ -131,14 +138,14 @@ function App({ initialAccess = null }) {
                   aria-label="Скопировать сводку в чат"
                   onClick={m.copyTodayTomorrowToChat}
                 >
-                  <Copy />
+                  {alpine ? <AlpineIcon name="copy" /> : <Copy />}
                 </button>
                 <button
                   title="Поиск"
                   aria-label="Поиск"
                   onClick={() => m.setSearchOpen(true)}
                 >
-                  <Search />
+                  {alpine ? <AlpineIcon name="search" /> : <Search />}
                 </button>
                 <button
                   title="Тема"
@@ -150,7 +157,7 @@ function App({ initialAccess = null }) {
                   }
                 >
                   <span key={String(m.darkMode)} className="theme-icon">
-                    {m.darkMode ? <Sun /> : <Moon />}
+                    {alpine ? <AlpineIcon name={m.darkMode ? "sun" : "moon"} /> : m.darkMode ? <Sun /> : <Moon />}
                   </span>
                 </button>
               </div>
@@ -198,7 +205,7 @@ function App({ initialAccess = null }) {
                 }}
                 transition={{ duration: 0.37, ease: [0.16, 0.85, 0.25, 1] }}
               >
-                {m.tab === "TODAY" && <Home model={m} />}
+                {m.tab === "TODAY" && <Home model={m} alpine={alpine} chooseLook={chooseLook} />}
                 {m.tab === "SCHEDULE" && (
                   <M.div
                     key={m.calendarMonthISO}
@@ -263,7 +270,7 @@ function App({ initialAccess = null }) {
                   {id === m.tab && (
                     <M.span layoutId="activeTab" transition={spring} />
                   )}
-                  <Icon key={id === m.tab ? "active" : "idle"} />
+                  {alpine ? <AlpineIcon name={id} key={id === m.tab ? "active" : "idle"} /> : <Icon key={id === m.tab ? "active" : "idle"} />}
                   <b>{label}</b>
                 </M.button>
               ))}

@@ -1,3 +1,5 @@
+import { AlpineIcon, Emblem } from "./AlpineIcons";
+import panorama from "./alpine";
 const slotKey = (date, id) => JSON.stringify([date, id]);
 import { Sky } from "./Sky";
 import { Cabinet } from "./Cabinet";
@@ -37,14 +39,14 @@ function posts(m) {
         b.now - a.now,
     );
 }
-function Feed({ m }) {
+function Feed({ m, alpine }) {
   const { memberId: id, role } = m.actor;
   const list = posts(m);
   const urgent = list.find((x) => x.urgent && !x.reads.includes(id || "admin"));
   return (
     <details className="glass suite">
       <summary>
-        <MessagesSquare />
+        {alpine ? <AlpineIcon name="chat" /> : <MessagesSquare />}
         Объявления ·{" "}
         {list.filter((x) => !x.reads.includes(id || "admin")).length} новых
         {urgent && (
@@ -150,7 +152,7 @@ function Feed({ m }) {
     </details>
   );
 }
-function Exchange({ m }) {
+function Exchange({ m, alpine }) {
   const who = m.actor.memberId;
   const manager = (s) => commands(m.actor.role, byId(m, who), m.members, s);
   const shiftTitle = (d, key) =>
@@ -184,7 +186,7 @@ function Exchange({ m }) {
   return (
     <details className="suite glass">
       <summary>
-        <ArrowRightLeft />
+        {alpine ? <AlpineIcon name="swap" /> : <ArrowRightLeft />}
         Обмен дежурствами
       </summary>
       {who && (
@@ -260,7 +262,7 @@ function Exchange({ m }) {
     </details>
   );
 }
-function Settings({ m, prefs, change }) {
+function Settings({ m, prefs, change, alpine, chooseLook }) {
   const toggle = (key) => {
     const next = { ...prefs, [key]: !prefs[key] };
     change(next);
@@ -269,9 +271,13 @@ function Settings({ m, prefs, change }) {
   return (
     <details className="suite compact prefs">
       <summary>
-        <Settings2 />
+        {alpine ? <AlpineIcon name="TASKS" /> : <Settings2 />}
         Настроить
       </summary>
+      <div className="lookPicker" role="group" aria-label="Оформление">
+        <button aria-pressed={alpine} onClick={() => chooseLook(true)}>Высота</button>
+        <button aria-pressed={!alpine} onClick={() => chooseLook(false)}>Классика</button>
+      </div>
       {DEMO && (
         <label>
           Профиль демо
@@ -375,7 +381,16 @@ const StaticSky = React.memo(Sky),
   ProfilePanel = React.memo(Cabinet),
   Bulletins = React.memo(Feed),
   Exchanges = React.memo(Exchange);
-export function Dashboard({ model: m }) {
+function TimeRail({ start, end, overnight = false }) {
+  return (
+    <span className="timeRail">
+      <b>{start}</b>
+      <span>{end}{overnight && " +1"}</span>
+    </span>
+  );
+}
+
+export function Dashboard({ model: m, alpine, chooseLook }) {
   const [clock, tick] = useState(new Date()),
     [prefs, change] = useState(() => {
       try {
@@ -440,7 +455,7 @@ export function Dashboard({ model: m }) {
   return (
     <>
       <section className="suite glass overview">
-        <StaticSky />
+        {alpine ? <img className="alpineScene" alt="" src={panorama} /> : <StaticSky />}
         <div className="dayTitle">
           <div>
             <h2>Мой день</h2>
@@ -452,7 +467,7 @@ export function Dashboard({ model: m }) {
               })}
             </p>
           </div>
-          <Settings m={m} prefs={prefs} change={change} />
+          <Settings m={m} prefs={prefs} change={change} alpine={alpine} chooseLook={chooseLook} />
         </div>
         <ProfilePanel key={id} m={m} me={me} />
         <div className="seven">
@@ -478,7 +493,7 @@ export function Dashboard({ model: m }) {
           ))}
         </div>
       </section>
-      <div className="personal">
+      <div className="personal" data-split={!prefs.duty && !prefs.tasks && !prefs.study && (!prefs.first || prefs.first === "study")}>
         {!prefs.study && (
           <section
             className="glass dayPanel academy"
@@ -486,7 +501,7 @@ export function Dashboard({ model: m }) {
           >
             <header>
               <span className="badge3">
-                <GraduationCap />
+                {alpine ? <Emblem kind="study" /> : <GraduationCap />}
               </span>
               <h3>Занятия</h3>
               <button
@@ -513,21 +528,22 @@ export function Dashboard({ model: m }) {
                 className="nextClass"
                 onClick={() => m.openPlanner(next.date)}
               >
+                {alpine && <TimeRail start={next.start} end={next.end} />}
                 <span className="when">
                   {next.date === today
                     ? "Сегодня"
                     : next.date === m.tomorrowISO
                       ? "Завтра"
                       : formatRuDate(next.date)}{" "}
-                  · {next.start} – {next.end}
+                 {!alpine && <>· {next.start} – {next.end}</>}
                 </span>
                 <strong>{next.title}</strong>
                 <span>
-                  <MapPin />
+                  {alpine ? <AlpineIcon name="pin" /> : <MapPin />}
                   {next.place} · {next.teacher}
                 </span>
                 <span className="countdown">
-                  <Clock3 />
+                  {alpine ? <AlpineIcon name="clock" /> : <Clock3 />}
                   {next.date === today && next.start <= time
                     ? "Сейчас идёт"
                     : "До начала " + countdown(left)}
@@ -564,7 +580,7 @@ export function Dashboard({ model: m }) {
           >
             <header>
               <span className="badge3">
-                <ShieldCheck />
+                {alpine ? <Emblem kind="duty" /> : <ShieldCheck />}
               </span>
               <h3>Мой наряд</h3>
             </header>
@@ -581,14 +597,15 @@ export function Dashboard({ model: m }) {
                   )
                 : 0;
               return (
-                <div key={s.date + s.id} className="dutyEntry">
+                <div key={s.date + s.id} className="dutyEntry" data-timed={!!s.start}>
+                  {alpine && s.start && <TimeRail start={s.start} end={s.end} overnight={overnight(s)} />}
                   <span className="when">
                     {s.date === today
                       ? "Сегодня"
                       : s.date === m.tomorrowISO
                         ? "Завтра"
                         : formatRuDate(s.date)}
-                    {s.start &&
+                    {!alpine && s.start &&
                       " · " +
                         s.start +
                         " – " +
@@ -627,7 +644,7 @@ export function Dashboard({ model: m }) {
           >
             <header>
               <span className="badge3">
-                <ClipboardCheck />
+                {alpine ? <Emblem kind="tasks" /> : <ClipboardCheck />}
               </span>
               <h3>Мои поручения</h3>
               <span>{tasks.length}</span>
@@ -657,8 +674,8 @@ export function Dashboard({ model: m }) {
         )}
       </div>
       <Warnings m={m} date={today} personal />
-      {m.teamEnabled && !prefs.feed && <Bulletins m={m} />}
-      {m.teamEnabled && (id || m.isUserAdmin) && <Exchanges m={m} />}
+      {m.teamEnabled && !prefs.feed && <Bulletins m={m} alpine={alpine} />}
+      {m.teamEnabled && (id || m.isUserAdmin) && <Exchanges m={m} alpine={alpine} />}
     </>
   );
 }
